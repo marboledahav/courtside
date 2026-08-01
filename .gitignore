@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Secrets — never commit env files
+.env
+.env.*
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Node (landing page later)
+node_modules/
+
+# Xcode (Phase 2)
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+*.ipa
+*.dSYM.zip
