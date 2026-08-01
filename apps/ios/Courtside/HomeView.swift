@@ -46,8 +46,8 @@ struct HomeView: View {
 
     @State private var selectedCourt: Court?
     @State private var selectedListing: MapListing?
-    /// Post swaps the card content to the create form (no modal).
-    @State private var composing = false
+    /// Where closing the Create card returns to.
+    @State private var lastCardTab: AppTab = .explore
     @State private var showProfile = false
     @State private var showConnections = false
     @State private var createPrefillCourt: Court?
@@ -69,8 +69,8 @@ struct HomeView: View {
                 exploreTab
                     .toolbarVisibility(hideBar ? .hidden : .visible, for: .tabBar)
             }
-            Tab("Post", systemImage: "plus.circle.fill", value: AppTab.create) {
-                Color.clear // trigger-only tab; selection bounces back below
+            Tab("Create", systemImage: "plus", value: AppTab.create) {
+                createTab
             }
             Tab("My Hits", systemImage: "calendar", value: AppTab.myHits) {
                 myHitsTab
@@ -86,10 +86,9 @@ struct HomeView: View {
             }
         }
         .tint(.blue) // selected tab is blue; content re-tints to the app accent
-        .onChange(of: tab) { old, new in
-            if new == .create {
-                tab = old
-                composing = true
+        .onChange(of: tab) { _, new in
+            if new == .explore || new == .myHits {
+                lastCardTab = new
             }
         }
         .task { await load() }
@@ -98,7 +97,7 @@ struct HomeView: View {
             CourtDetailSheet(court: court, allListings: listings) {
                 selectedCourt = nil
                 createPrefillCourt = court
-                composing = true
+                tab = .create
             }
             .presentationDetents([.height(340), .large])
         }
@@ -115,21 +114,6 @@ struct HomeView: View {
 
     // MARK: tabs
 
-    /// The card composer content shared by both card tabs.
-    @ViewBuilder
-    private var composeCard: some View {
-        CreateListingView(
-            courts: courts,
-            prefillCourt: createPrefillCourt,
-            areaCenter: mapCenter,
-            embedded: true,
-            onClose: {
-                composing = false
-                createPrefillCourt = nil
-            }
-        )
-    }
-
     private var exploreTab: some View {
         ZStack {
             ExploreMapLayer(
@@ -145,21 +129,47 @@ struct HomeView: View {
 
             topControls
 
-            FloatingPane(forceFull: composing, onOverDrag: setBarHidden) {
-                if composing {
-                    composeCard
-                } else {
-                    DashboardContent(
-                        profile: app.profile,
-                        hits: hits,
-                        requests: requests,
-                        connections: connections,
-                        listings: listings,
-                        onOpenMyHits: { tab = .myHits },
-                        onOpenConnections: { showConnections = true },
-                        onSelectListing: { selectedListing = $0 }
-                    )
-                }
+            FloatingPane(onOverDrag: setBarHidden) {
+                DashboardContent(
+                    profile: app.profile,
+                    hits: hits,
+                    requests: requests,
+                    connections: connections,
+                    listings: listings,
+                    onOpenMyHits: { tab = .myHits },
+                    onOpenConnections: { showConnections = true },
+                    onSelectListing: { selectedListing = $0 }
+                )
+            }
+        }
+        .tint(Theme.accent)
+    }
+
+    /// Create is a real destination: same map, card shows the form.
+    private var createTab: some View {
+        ZStack {
+            ExploreMapLayer(
+                mode: .available,
+                courts: courts,
+                listings: listings,
+                camera: $camera,
+                mapCenter: $mapCenter,
+                onSelectCourt: { selectedCourt = $0 },
+                onSelectListing: { selectedListing = $0 }
+            )
+            .ignoresSafeArea()
+
+            FloatingPane(forceFull: true, onOverDrag: setBarHidden) {
+                CreateListingView(
+                    courts: courts,
+                    prefillCourt: createPrefillCourt,
+                    areaCenter: mapCenter,
+                    embedded: true,
+                    onClose: {
+                        createPrefillCourt = nil
+                        tab = lastCardTab
+                    }
+                )
             }
         }
         .tint(Theme.accent)
@@ -178,12 +188,8 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(forceFull: composing, onOverDrag: setBarHidden) {
-                if composing {
-                    composeCard
-                } else {
-                    MyHitsContent(embedded: true)
-                }
+            FloatingPane(onOverDrag: setBarHidden) {
+                MyHitsContent(embedded: true)
             }
         }
         .tint(Theme.accent)
@@ -334,6 +340,9 @@ struct FloatingPane<Content: View>: View {
                 .animation(.interactiveSpring(response: 0.15, dampingFraction: 0.9), value: drag)
                 .onChange(of: forceFull) { _, full in
                     if full { detent = .full }
+                }
+                .onAppear {
+                    if forceFull { detent = .full }
                 }
         }
     }
