@@ -299,6 +299,9 @@ struct FloatingPane<Content: View>: View {
                 ? min(raw, geo.size.height - 56)
                 : peekH - (peekH - raw) * 0.35
 
+            // Grounded card: full width, extends under the floating system
+            // bar to the screen bottom — the glass bar reads as part of the
+            // card rather than a separate layer below it.
             content
                 .environment(\.panelExpanded, detent == .full)
                 .padding(.top, 14)
@@ -306,12 +309,14 @@ struct FloatingPane<Content: View>: View {
                 .frame(height: h, alignment: .top)
                 .background(
                     .regularMaterial,
-                    in: RoundedRectangle(cornerRadius: 34, style: .continuous)
+                    in: UnevenRoundedRectangle(
+                        topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                .shadow(color: .black.opacity(0.13), radius: 16, y: 4)
-                .padding(.horizontal, 9)
-                .padding(.bottom, 8)
+                .clipShape(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
+                )
+                .shadow(color: .black.opacity(0.13), radius: 16, y: -3)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .gesture(
                     DragGesture(minimumDistance: 8)
@@ -345,6 +350,7 @@ struct FloatingPane<Content: View>: View {
                     if forceFull { detent = .full }
                 }
         }
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 
