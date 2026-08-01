@@ -44,16 +44,28 @@ struct HomeView: View {
     @State private var createPrefillCourt: Court?
     @State private var error: String?
 
+    /// Flighty-style over-drag choreography: pulling the pane below its
+    /// floor slides the system tab bar away with it; release brings it back.
+    @State private var hideBar = false
+
+    private func setBarHidden(_ hidden: Bool) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+            hideBar = hidden
+        }
+    }
+
     var body: some View {
         TabView(selection: $tab) {
             Tab("Explore", systemImage: "map.fill", value: AppTab.explore) {
                 exploreTab
+                    .toolbarVisibility(hideBar ? .hidden : .visible, for: .tabBar)
             }
             Tab("Post", systemImage: "plus.circle.fill", value: AppTab.create) {
                 Color.clear // trigger-only tab; selection bounces back below
             }
             Tab("My Hits", systemImage: "calendar", value: AppTab.myHits) {
                 myHitsTab
+                    .toolbarVisibility(hideBar ? .hidden : .visible, for: .tabBar)
             }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchTab(
@@ -64,6 +76,7 @@ struct HomeView: View {
                 )
             }
         }
+        .tint(tab == .myHits ? .blue : Theme.accent)
         .onChange(of: tab) { old, new in
             if new == .create {
                 tab = old
@@ -115,7 +128,7 @@ struct HomeView: View {
 
             topControls
 
-            PanePanel {
+            FloatingPane(onOverDrag: setBarHidden) {
                 DashboardContent(
                     profile: app.profile,
                     hits: hits,
@@ -142,7 +155,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            PanePanel {
+            FloatingPane(onOverDrag: setBarHidden) {
                 MyHitsContent(embedded: true)
             }
         }
@@ -223,55 +236,73 @@ extension EnvironmentValues {
     }
 }
 
-struct PanePanel<Content: View>: View {
+/// A pane styled to the iOS 26 floating-card sheet spec: inset from the
+/// screen edges, continuous corners, no grabber. Below its floor it
+/// rubber-bands and reports over-drag so the shell can slide the system
+/// tab bar away with the gesture (the Flighty choreography).
+struct FloatingPane<Content: View>: View {
+    var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
     private enum Detent: CaseIterable { case peek, mid, full }
     @State private var detent: Detent = .mid
-    @GestureState private var drag: CGFloat = 0
+    @State private var drag: CGFloat = 0
+    @State private var overDragging = false
 
     var body: some View {
         GeometryReader { geo in
             let heights: [Detent: CGFloat] = [
-                .peek: 230,
+                .peek: 224,
                 .mid: geo.size.height * 0.46,
-                .full: geo.size.height - 76,
+                .full: geo.size.height - 64,
             ]
+            let peekH = heights[.peek] ?? 224
             let target = heights[detent] ?? 300
-            let h = min(max(150, target - drag), geo.size.height - 66)
+            let raw = target - drag
+            // Rubber-band below the floor instead of shrinking further.
+            let h = raw >= peekH
+                ? min(raw, geo.size.height - 56)
+                : peekH - (peekH - raw) * 0.35
 
-            VStack(spacing: 0) {
-                Capsule()
-                    .fill(.tertiary)
-                    .frame(width: 36, height: 5)
-                    .padding(.top, 9)
-                    .padding(.bottom, 5)
-                content
-                    .environment(\.panelExpanded, detent == .full)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: h, alignment: .top)
-            .background(
-                .regularMaterial,
-                in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
-            )
-            .shadow(color: .black.opacity(0.14), radius: 14, y: -3)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .gesture(
-                DragGesture(minimumDistance: 8)
-                    .updating($drag) { value, state, _ in
-                        state = value.translation.height
-                    }
-                    .onEnded { value in
-                        let projected = target - value.translation.height
-                            - value.predictedEndTranslation.height * 0.25
-                        detent = Detent.allCases.min {
-                            abs((heights[$0] ?? 0) - projected) < abs((heights[$1] ?? 0) - projected)
-                        } ?? .mid
-                    }
-            )
-            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
-            .ignoresSafeArea(edges: .bottom)
+            content
+                .environment(\.panelExpanded, detent == .full)
+                .padding(.top, 14)
+                .frame(maxWidth: .infinity)
+                .frame(height: h, alignment: .top)
+                .background(
+                    .regularMaterial,
+                    in: RoundedRectangle(cornerRadius: 34, style: .continuous)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                .shadow(color: .black.opacity(0.13), radius: 16, y: 4)
+                .padding(.horizontal, 9)
+                .padding(.bottom, 8)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .gesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { value in
+                            drag = value.translation.height
+                            let over = (target - drag) < peekH - 24
+                            if over != overDragging {
+                                overDragging = over
+                                onOverDrag(over)
+                            }
+                        }
+                        .onEnded { value in
+                            let projected = target - value.translation.height
+                                - value.predictedEndTranslation.height * 0.25
+                            detent = Detent.allCases.min {
+                                abs((heights[$0] ?? 0) - projected) < abs((heights[$1] ?? 0) - projected)
+                            } ?? .mid
+                            drag = 0
+                            if overDragging {
+                                overDragging = false
+                                onOverDrag(false)
+                            }
+                        }
+                )
+                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
+                .animation(.interactiveSpring(response: 0.15, dampingFraction: 0.9), value: drag)
         }
     }
 }

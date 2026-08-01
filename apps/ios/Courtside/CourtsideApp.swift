@@ -18,10 +18,10 @@ struct RootView: View {
 
     var body: some View {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["PROBE"] == "1" {
-            ProbeView()
-        } else {
-            appBody
+        switch ProcessInfo.processInfo.environment["PROBE"] {
+        case "1": ProbeView()
+        case "2": UIKitProbeView().ignoresSafeArea()
+        default: appBody
         }
         #else
         appBody
