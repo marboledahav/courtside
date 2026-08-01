@@ -1,0 +1,37 @@
+name: Courtside
+options:
+  bundleIdPrefix: life.arb
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.0.0"
+
+targets:
+  Courtside:
+    type: application
+    platform: iOS
+    sources: [Courtside]
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: life.arb.courtside
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Courtside/Info.plist
+      properties:
+        CFBundleDisplayName: Courtside
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          # local Supabase over http during development only
+          NSAllowsLocalNetworking: true
