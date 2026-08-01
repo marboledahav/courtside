@@ -12,17 +12,12 @@ struct ExploreMapLayer: View {
     let mode: ExploreMode
     let courts: [Court]
     let listings: [MapListing]
+    /// Camera is owned by the shell and shared across tabs so switching
+    /// tabs never teleports the map — only the card content changes.
+    @Binding var camera: MapCameraPosition
     @Binding var mapCenter: CLLocationCoordinate2D
     let onSelectCourt: (Court) -> Void
     let onSelectListing: (MapListing) -> Void
-
-    @State private var camera: MapCameraPosition = .region(
-        // Santa Monica dev region; will follow user location later
-        MKCoordinateRegion(
-            center: .init(latitude: 34.012, longitude: -118.472),
-            span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
-        )
-    )
 
     var body: some View {
         Map(position: $camera) {

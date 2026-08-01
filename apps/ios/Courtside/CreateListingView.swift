@@ -11,6 +11,10 @@ struct CreateListingView: View {
     var prefillCourt: Court?
     var areaCenter: CLLocationCoordinate2D
     var prefillType: ListingType?
+    /// In-card mode: no NavigationStack, header row with a close button,
+    /// and completion reported via onClose instead of dismiss.
+    var embedded = false
+    var onClose: (() -> Void)? = nil
 
     @State private var type: ListingType = .freeHit
     @State private var day = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400))
@@ -31,7 +35,42 @@ struct CreateListingView: View {
     private let levels = stride(from: 1.0, through: 7.0, by: 0.5).map { $0 }
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Post availability")
+                        .font(.title3.bold())
+                    Spacer()
+                    Button {
+                        onClose?()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Color(.tertiaryLabel))
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 2)
+                formContent
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.bottom, 90, for: .scrollContent)
+            }
+        } else {
+            NavigationStack {
+                formContent
+                    .navigationTitle("Post availability")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Cancel") { dismiss() }
+                        }
+                    }
+            }
+            .tint(Theme.accent)
+        }
+    }
+
+    private var formContent: some View {
             Form {
                 Section {
                     Picker("Type", selection: $type) {
@@ -133,16 +172,7 @@ struct CreateListingView: View {
                     .disabled(busy || !valid)
                 }
             }
-            .navigationTitle("Post availability")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
             .onAppear(perform: applyDefaults)
-        }
-        .tint(Theme.accent)
     }
 
     private var valid: Bool {
@@ -201,7 +231,7 @@ struct CreateListingView: View {
                     p_publish: true
                 ))
                 app.didWrite()
-                dismiss()
+                if embedded { onClose?() } else { dismiss() }
             } catch {
                 self.error = friendlyError(error)
             }

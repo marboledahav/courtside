@@ -36,9 +36,18 @@ struct HomeView: View {
     @State private var requests: [MyRequest] = []
     @State private var mapCenter = CLLocationCoordinate2D(latitude: 34.012, longitude: -118.472)
 
+    /// One camera for the whole app — tabs swap the card, never the map.
+    @State private var camera: MapCameraPosition = .region(
+        MKCoordinateRegion(
+            center: .init(latitude: 34.012, longitude: -118.472),
+            span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
+        )
+    )
+
     @State private var selectedCourt: Court?
     @State private var selectedListing: MapListing?
-    @State private var showCreate = false
+    /// Post swaps the card content to the create form (no modal).
+    @State private var composing = false
     @State private var showProfile = false
     @State private var showConnections = false
     @State private var createPrefillCourt: Court?
@@ -76,11 +85,11 @@ struct HomeView: View {
                 )
             }
         }
-        .tint(tab == .myHits ? .blue : Theme.accent)
+        .tint(.blue) // selected tab is blue; content re-tints to the app accent
         .onChange(of: tab) { old, new in
             if new == .create {
                 tab = old
-                showCreate = true
+                composing = true
             }
         }
         .task { await load() }
@@ -89,21 +98,13 @@ struct HomeView: View {
             CourtDetailSheet(court: court, allListings: listings) {
                 selectedCourt = nil
                 createPrefillCourt = court
-                showCreate = true
+                composing = true
             }
             .presentationDetents([.height(340), .large])
         }
         .sheet(item: $selectedListing) { listing in
             ListingDetailSheet(listing: listing, courts: courts)
                 .presentationDetents([.height(440), .large])
-        }
-        .sheet(isPresented: $showCreate) {
-            CreateListingView(
-                courts: courts,
-                prefillCourt: createPrefillCourt,
-                areaCenter: mapCenter
-            )
-            .onDisappear { createPrefillCourt = nil }
         }
         .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showConnections) { ConnectionsView() }
@@ -114,12 +115,28 @@ struct HomeView: View {
 
     // MARK: tabs
 
+    /// The card composer content shared by both card tabs.
+    @ViewBuilder
+    private var composeCard: some View {
+        CreateListingView(
+            courts: courts,
+            prefillCourt: createPrefillCourt,
+            areaCenter: mapCenter,
+            embedded: true,
+            onClose: {
+                composing = false
+                createPrefillCourt = nil
+            }
+        )
+    }
+
     private var exploreTab: some View {
         ZStack {
             ExploreMapLayer(
                 mode: mode,
                 courts: courts,
                 listings: listings,
+                camera: $camera,
                 mapCenter: $mapCenter,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
@@ -128,19 +145,24 @@ struct HomeView: View {
 
             topControls
 
-            FloatingPane(onOverDrag: setBarHidden) {
-                DashboardContent(
-                    profile: app.profile,
-                    hits: hits,
-                    requests: requests,
-                    connections: connections,
-                    listings: listings,
-                    onOpenMyHits: { tab = .myHits },
-                    onOpenConnections: { showConnections = true },
-                    onSelectListing: { selectedListing = $0 }
-                )
+            FloatingPane(forceFull: composing, onOverDrag: setBarHidden) {
+                if composing {
+                    composeCard
+                } else {
+                    DashboardContent(
+                        profile: app.profile,
+                        hits: hits,
+                        requests: requests,
+                        connections: connections,
+                        listings: listings,
+                        onOpenMyHits: { tab = .myHits },
+                        onOpenConnections: { showConnections = true },
+                        onSelectListing: { selectedListing = $0 }
+                    )
+                }
             }
         }
+        .tint(Theme.accent)
     }
 
     private var myHitsTab: some View {
@@ -149,16 +171,22 @@ struct HomeView: View {
                 mode: .available,
                 courts: courts,
                 listings: listings,
-                mapCenter: .constant(mapCenter),
+                camera: $camera,
+                mapCenter: $mapCenter,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
             )
             .ignoresSafeArea()
 
-            FloatingPane(onOverDrag: setBarHidden) {
-                MyHitsContent(embedded: true)
+            FloatingPane(forceFull: composing, onOverDrag: setBarHidden) {
+                if composing {
+                    composeCard
+                } else {
+                    MyHitsContent(embedded: true)
+                }
             }
         }
+        .tint(Theme.accent)
     }
 
     private var topControls: some View {
@@ -241,6 +269,7 @@ extension EnvironmentValues {
 /// rubber-bands and reports over-drag so the shell can slide the system
 /// tab bar away with the gesture (the Flighty choreography).
 struct FloatingPane<Content: View>: View {
+    var forceFull = false
     var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
@@ -303,6 +332,9 @@ struct FloatingPane<Content: View>: View {
                 )
                 .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
                 .animation(.interactiveSpring(response: 0.15, dampingFraction: 0.9), value: drag)
+                .onChange(of: forceFull) { _, full in
+                    if full { detent = .full }
+                }
         }
     }
 }
