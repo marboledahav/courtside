@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConnectionsView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
 
     @State private var connections: [Connection] = []
     @State private var rebookType: ListingType?
@@ -58,7 +59,13 @@ struct ConnectionsView: View {
             }
             .navigationTitle("Connections")
             .refreshable { await load() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
+        .tint(Theme.accent)
         .task { await load() }
         .onChange(of: app.refreshTick) { Task { await load() } }
         .sheet(item: $rebookType) { type in

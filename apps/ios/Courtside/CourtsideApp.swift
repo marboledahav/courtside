@@ -17,42 +17,27 @@ struct RootView: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PROBE"] == "1" {
+            ProbeView()
+        } else {
+            appBody
+        }
+        #else
+        appBody
+        #endif
+    }
+
+    private var appBody: some View {
         Group {
             if !app.bootstrapped {
                 ProgressView()
             } else if app.session == nil {
                 AuthView()
             } else {
-                MainTabView()
+                HomeView()
+                    .tint(Theme.accent)
             }
         }
-    }
-}
-
-struct MainTabView: View {
-    @State private var selection: Int = {
-        #if DEBUG
-        Int(ProcessInfo.processInfo.environment["START_TAB"] ?? "0") ?? 0
-        #else
-        0
-        #endif
-    }()
-
-    var body: some View {
-        TabView(selection: $selection) {
-            ExploreView()
-                .tabItem { Label("Explore", systemImage: "map.fill") }
-                .tag(0)
-            MyHitsView()
-                .tabItem { Label("My Hits", systemImage: "calendar") }
-                .tag(1)
-            ConnectionsView()
-                .tabItem { Label("Connections", systemImage: "person.2.fill") }
-                .tag(2)
-            ProfileView()
-                .tabItem { Label("Profile", systemImage: "person.crop.circle") }
-                .tag(3)
-        }
-        .tint(Theme.accent)
     }
 }

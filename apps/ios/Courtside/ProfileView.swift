@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Profile?
     @State private var saved = false
@@ -79,7 +80,13 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Profile")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
+        .tint(Theme.accent)
         .task {
             if let p = app.profile {
                 draft = p

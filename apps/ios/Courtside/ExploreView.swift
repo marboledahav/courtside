@@ -6,10 +6,16 @@ enum ExploreMode: String, CaseIterable {
     case courts = "Courts"
 }
 
-struct ExploreView: View {
-    @Environment(AppState.self) private var app
+/// The persistent map underneath the whole app. Selection and data
+/// are owned by HomeView; this layer only renders and reports.
+struct ExploreMapLayer: View {
+    let mode: ExploreMode
+    let courts: [Court]
+    let listings: [MapListing]
+    @Binding var mapCenter: CLLocationCoordinate2D
+    let onSelectCourt: (Court) -> Void
+    let onSelectListing: (MapListing) -> Void
 
-    @State private var mode: ExploreMode = .available
     @State private var camera: MapCameraPosition = .region(
         // Santa Monica dev region; will follow user location later
         MKCoordinateRegion(
@@ -17,125 +23,28 @@ struct ExploreView: View {
             span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
         )
     )
-    @State private var mapCenter = CLLocationCoordinate2D(latitude: 34.012, longitude: -118.472)
-
-    @State private var courts: [Court] = []
-    @State private var listings: [MapListing] = []
-    @State private var selectedCourt: Court?
-    @State private var selectedListing: MapListing?
-    @State private var showCreate = false
-    @State private var createPrefillCourt: Court?
-    @State private var error: String?
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                Map(position: $camera) {
-                    if mode == .courts {
-                        ForEach(courts) { court in
-                            Annotation(court.name, coordinate: court.coordinate) {
-                                CourtMarker(court: court)
-                                    .onTapGesture { selectedCourt = court }
-                            }
-                        }
-                    } else {
-                        ForEach(listings.filter { $0.coordinate != nil }) { listing in
-                            Annotation(listing.ownerName, coordinate: listing.coordinate!) {
-                                ListingMarker(listing: listing)
-                                    .onTapGesture { selectedListing = listing }
-                            }
-                        }
+        Map(position: $camera) {
+            if mode == .courts {
+                ForEach(courts) { court in
+                    Annotation(court.name, coordinate: court.coordinate) {
+                        CourtMarker(court: court)
+                            .onTapGesture { onSelectCourt(court) }
                     }
                 }
-                .mapStyle(.standard(pointsOfInterest: .excludingAll))
-                .onMapCameraChange(frequency: .onEnd) { ctx in
-                    mapCenter = ctx.camera.centerCoordinate
-                }
-
-                controls
-            }
-            .navigationTitle("Explore")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { Task { await load() } } label: {
-                        Image(systemName: "arrow.clockwise")
+            } else {
+                ForEach(listings.filter { $0.coordinate != nil }) { listing in
+                    Annotation(listing.ownerName, coordinate: listing.coordinate!) {
+                        ListingMarker(listing: listing)
+                            .onTapGesture { onSelectListing(listing) }
                     }
                 }
             }
         }
-        .task { await load() }
-        .onChange(of: app.refreshTick) { Task { await load() } }
-        .sheet(item: $selectedCourt) { court in
-            CourtDetailSheet(court: court, allListings: listings) {
-                selectedCourt = nil
-                createPrefillCourt = court
-                showCreate = true
-            }
-            .presentationDetents([.height(320), .large])
-            .presentationBackgroundInteraction(.enabled)
-        }
-        .sheet(item: $selectedListing) { listing in
-            ListingDetailSheet(listing: listing, courts: courts)
-                .presentationDetents([.height(420), .large])
-        }
-        .sheet(isPresented: $showCreate) {
-            CreateListingView(
-                courts: courts,
-                prefillCourt: createPrefillCourt,
-                areaCenter: mapCenter
-            )
-            .onDisappear { createPrefillCourt = nil }
-        }
-        .alert("Couldn't load", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Spacer()
-                Button { showCreate = true } label: {
-                    Image(systemName: "plus")
-                        .font(.title2.bold())
-                        .foregroundStyle(.white)
-                        .frame(width: 52, height: 52)
-                        .background(Theme.accent, in: Circle())
-                        .shadow(radius: 4, y: 2)
-                }
-                .padding(.trailing, 16)
-            }
-
-            HStack(spacing: 0) {
-                ForEach(ExploreMode.allCases, id: \.self) { m in
-                    Button {
-                        withAnimation(.snappy) { mode = m }
-                    } label: {
-                        Text(m == .available ? "Available (\(listings.count))" : "Courts (\(courts.count))")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.vertical, 10)
-                            .frame(maxWidth: .infinity)
-                            .background(mode == m ? Theme.accent : .clear, in: Capsule())
-                            .foregroundStyle(mode == m ? .white : .primary)
-                    }
-                }
-            }
-            .padding(4)
-            .background(.regularMaterial, in: Capsule())
-            .padding(.horizontal, 40)
-            .padding(.bottom, 8)
-        }
-    }
-
-    private func load() async {
-        do {
-            async let c = Api.courts()
-            async let l = Api.mapListings()
-            courts = try await c
-            listings = try await l
-        } catch {
-            self.error = friendlyError(error)
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .onMapCameraChange(frequency: .onEnd) { ctx in
+            mapCenter = ctx.camera.centerCoordinate
         }
     }
 }

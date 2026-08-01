@@ -1,7 +1,11 @@
 import SwiftUI
 
-struct MyHitsView: View {
+/// My Hits list. `embedded: true` renders panel-style (no NavigationStack,
+/// transparent list background) for use inside the HomeView bottom panel.
+struct MyHitsContent: View {
     @Environment(AppState.self) private var app
+    @Environment(\.panelExpanded) private var panelExpanded
+    var embedded = false
 
     @State private var requests: [MyRequest] = []
     @State private var hits: [MyHit] = []
@@ -24,7 +28,13 @@ struct MyHitsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(alignment: .leading, spacing: 0) {
+            if embedded {
+                Text("My Hits")
+                    .font(.title3.bold())
+                    .padding(.horizontal, 20)
+                    .padding(.top, 6)
+            }
             List {
                 if !requests.isEmpty {
                     Section("Requests") {
@@ -53,7 +63,9 @@ struct MyHitsView: View {
                     )
                 }
             }
-            .navigationTitle("My Hits")
+            .scrollContentBackground(embedded ? .hidden : .visible)
+            .contentMargins(.bottom, embedded ? 110 : 0, for: .scrollContent)
+            .scrollDisabled(embedded && !panelExpanded)
             .refreshable { await load() }
         }
         .task { await load() }
