@@ -2,21 +2,25 @@ import SwiftUI
 import MapKit
 
 // ============================================================
-// Flighty-style shell: ONE persistent map. Everything else is a
-// sheet or glass chrome floating over it.
-//   * top-left: avatar -> Profile sheet
-//   * top-right: courts/available toggle (single glass button)
-//   * bottom: glass bar [Explore | + | My Hits] + detached search
-//   * Explore tab -> dashboard bottom panel (welcome + stats)
-//   * My Hits tab -> schedule bottom panel
+// Flighty-style shell on the SYSTEM tab bar.
+//   TabView: Explore | Post (+) | My Hits | Search (role: .search,
+//   the native detached button).
+// The dashboard/schedule panes are drawn INSIDE tab content (like
+// Flighty's flight list) — never modally presented — so the system
+// bar stays live. ProbeView documents why a presented .sheet can't
+// be used for a permanent pane: it renders above the bar and kills it.
+// Transient surfaces (court/listing/create/profile/connections) are
+// real modal sheets and may cover the bar briefly — that's correct.
 // ============================================================
 
-enum PanelTab { case explore, myHits }
+enum AppTab: Hashable {
+    case explore, create, myHits, search
+}
 
 struct HomeView: View {
     @Environment(AppState.self) private var app
 
-    @State private var tab: PanelTab = {
+    @State private var tab: AppTab = {
         #if DEBUG
         ProcessInfo.processInfo.environment["START_TAB"] == "1" ? .myHits : .explore
         #else
@@ -34,70 +38,40 @@ struct HomeView: View {
 
     @State private var selectedCourt: Court?
     @State private var selectedListing: MapListing?
-    @State private var pendingCourt: Court?
-    @State private var pendingListing: MapListing?
     @State private var showCreate = false
-    @State private var showSearch = false
     @State private var showProfile = false
     @State private var showConnections = false
     @State private var createPrefillCourt: Court?
     @State private var error: String?
 
-    /// The dashboard is a real, always-presented native sheet. The tab bar
-    /// is pinned inside the sheet's bottom edge (Find My arrangement) —
-    /// sheets anchor to the screen bottom, so the bar never moves and stays
-    /// tappable at every detent. ProbeView documents why the system TabView
-    /// bar cannot be used instead.
-    @State private var dashboardUp = true
-
     var body: some View {
-        ZStack {
-            ExploreMapLayer(
-                mode: mode,
-                courts: courts,
-                listings: listings,
-                mapCenter: $mapCenter,
-                onSelectCourt: { selectedCourt = $0 },
-                onSelectListing: { selectedListing = $0 }
-            )
-            .ignoresSafeArea()
-
-            topControls
+        TabView(selection: $tab) {
+            Tab("Explore", systemImage: "map.fill", value: AppTab.explore) {
+                exploreTab
+            }
+            Tab("Post", systemImage: "plus.circle.fill", value: AppTab.create) {
+                Color.clear // trigger-only tab; selection bounces back below
+            }
+            Tab("My Hits", systemImage: "calendar", value: AppTab.myHits) {
+                myHitsTab
+            }
+            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
+                SearchTab(
+                    courts: courts,
+                    listings: listings,
+                    onCourt: { tab = .explore; selectedCourt = $0 },
+                    onListing: { tab = .explore; selectedListing = $0 }
+                )
+            }
+        }
+        .onChange(of: tab) { old, new in
+            if new == .create {
+                tab = old
+                showCreate = true
+            }
         }
         .task { await load() }
         .onChange(of: app.refreshTick) { Task { await load() } }
-        .sheet(isPresented: $dashboardUp, onDismiss: { dashboardUp = true }) {
-            panelSheet
-        }
-        .alert("Something went wrong", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
-    }
-
-    private var panelSheet: some View {
-        Group {
-            switch tab {
-            case .explore:
-                DashboardContent(
-                    profile: app.profile,
-                    hits: hits,
-                    requests: requests,
-                    connections: connections,
-                    listings: listings,
-                    onOpenMyHits: { tab = .myHits },
-                    onOpenConnections: { showConnections = true },
-                    onSelectListing: { selectedListing = $0 }
-                )
-            case .myHits:
-                MyHitsContent(embedded: true)
-            }
-        }
-        .safeAreaInset(edge: .bottom) { barRow }
-        .presentationDetents([.height(230), .medium, .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled()
-        // Transient surfaces stack on top of the persistent sheet.
         .sheet(item: $selectedCourt) { court in
             CourtDetailSheet(court: court, allListings: listings) {
                 selectedCourt = nil
@@ -118,22 +92,61 @@ struct HomeView: View {
             )
             .onDisappear { createPrefillCourt = nil }
         }
-        .sheet(isPresented: $showSearch, onDismiss: {
-            if let c = pendingCourt { selectedCourt = c; pendingCourt = nil }
-            if let l = pendingListing { selectedListing = l; pendingListing = nil }
-        }) {
-            SearchSheet(
-                courts: courts,
-                listings: listings,
-                onCourt: { pendingCourt = $0; showSearch = false },
-                onListing: { pendingListing = $0; showSearch = false }
-            )
-        }
         .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showConnections) { ConnectionsView() }
+        .alert("Something went wrong", isPresented: .constant(error != nil)) {
+            Button("OK") { error = nil }
+        } message: { Text(error ?? "") }
     }
 
-    // MARK: chrome
+    // MARK: tabs
+
+    private var exploreTab: some View {
+        ZStack {
+            ExploreMapLayer(
+                mode: mode,
+                courts: courts,
+                listings: listings,
+                mapCenter: $mapCenter,
+                onSelectCourt: { selectedCourt = $0 },
+                onSelectListing: { selectedListing = $0 }
+            )
+            .ignoresSafeArea()
+
+            topControls
+
+            PanePanel {
+                DashboardContent(
+                    profile: app.profile,
+                    hits: hits,
+                    requests: requests,
+                    connections: connections,
+                    listings: listings,
+                    onOpenMyHits: { tab = .myHits },
+                    onOpenConnections: { showConnections = true },
+                    onSelectListing: { selectedListing = $0 }
+                )
+            }
+        }
+    }
+
+    private var myHitsTab: some View {
+        ZStack {
+            ExploreMapLayer(
+                mode: .available,
+                courts: courts,
+                listings: listings,
+                mapCenter: .constant(mapCenter),
+                onSelectCourt: { selectedCourt = $0 },
+                onSelectListing: { selectedListing = $0 }
+            )
+            .ignoresSafeArea()
+
+            PanePanel {
+                MyHitsContent(embedded: true)
+            }
+        }
+    }
 
     private var topControls: some View {
         VStack {
@@ -161,56 +174,6 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16)
             Spacer()
-        }
-    }
-
-    private var barRow: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 2) {
-                barItem(.explore, icon: "map.fill", label: "Explore")
-                Button { showCreate = true } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 46, height: 46)
-                        .background(Theme.accent, in: Circle())
-                }
-                .padding(.horizontal, 6)
-                barItem(.myHits, icon: "calendar", label: "My Hits")
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .glass(in: Capsule())
-
-            Button { showSearch = true } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 54, height: 54)
-                    .glass(in: Circle())
-            }
-            .accessibilityLabel("Search")
-        }
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial)
-    }
-
-    private func barItem(_ t: PanelTab, icon: String, label: String) -> some View {
-        Button {
-            withAnimation(.snappy) { tab = t }
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(label).font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(tab == t ? Theme.accent : .secondary)
-            .frame(width: 72, height: 46)
-            .background(
-                tab == t ? AnyShapeStyle(Theme.accent.opacity(0.12)) : AnyShapeStyle(.clear),
-                in: Capsule()
-            )
         }
     }
 
@@ -245,7 +208,75 @@ extension View {
     }
 }
 
-// MARK: - Dashboard (Explore tab panel)
+// MARK: - In-content pane (the Flighty panel: looks like a sheet, lives in the tab)
+
+/// True only when the pane is at full height — content scroll views
+/// disable scrolling otherwise so drags resize the pane instead.
+private struct PanelExpandedKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var panelExpanded: Bool {
+        get { self[PanelExpandedKey.self] }
+        set { self[PanelExpandedKey.self] = newValue }
+    }
+}
+
+struct PanePanel<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    private enum Detent: CaseIterable { case peek, mid, full }
+    @State private var detent: Detent = .mid
+    @GestureState private var drag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let heights: [Detent: CGFloat] = [
+                .peek: 230,
+                .mid: geo.size.height * 0.46,
+                .full: geo.size.height - 76,
+            ]
+            let target = heights[detent] ?? 300
+            let h = min(max(150, target - drag), geo.size.height - 66)
+
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(.tertiary)
+                    .frame(width: 36, height: 5)
+                    .padding(.top, 9)
+                    .padding(.bottom, 5)
+                content
+                    .environment(\.panelExpanded, detent == .full)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: h, alignment: .top)
+            .background(
+                .regularMaterial,
+                in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
+            )
+            .shadow(color: .black.opacity(0.14), radius: 14, y: -3)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .gesture(
+                DragGesture(minimumDistance: 8)
+                    .updating($drag) { value, state, _ in
+                        state = value.translation.height
+                    }
+                    .onEnded { value in
+                        let projected = target - value.translation.height
+                            - value.predictedEndTranslation.height * 0.25
+                        detent = Detent.allCases.min {
+                            abs((heights[$0] ?? 0) - projected) < abs((heights[$1] ?? 0) - projected)
+                        } ?? .mid
+                    }
+            )
+            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+}
+
+// MARK: - Dashboard (Explore pane content)
 
 struct DashboardContent: View {
     let profile: Profile?
@@ -256,6 +287,8 @@ struct DashboardContent: View {
     let onOpenMyHits: () -> Void
     let onOpenConnections: () -> Void
     let onSelectListing: (MapListing) -> Void
+
+    @Environment(\.panelExpanded) private var panelExpanded
 
     private var othersListings: [MapListing] {
         listings.filter { $0.ownerId != profile?.id }
@@ -415,7 +448,9 @@ struct DashboardContent: View {
             .padding(.horizontal, 20)
             .padding(.top, 6)
         }
+        .contentMargins(.bottom, 96, for: .scrollContent)
         .scrollIndicators(.hidden)
+        .scrollDisabled(!panelExpanded)
     }
 }
 
@@ -447,10 +482,9 @@ struct StatTile: View {
     }
 }
 
-// MARK: - Search sheet
+// MARK: - Search tab (native role: .search)
 
-struct SearchSheet: View {
-    @Environment(\.dismiss) private var dismiss
+struct SearchTab: View {
     let courts: [Court]
     let listings: [MapListing]
     let onCourt: (Court) -> Void
@@ -522,13 +556,6 @@ struct SearchSheet: View {
             }
             .searchable(text: $query, prompt: "Courts, players…")
             .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
-        .tint(Theme.accent)
     }
 }
