@@ -43,6 +43,13 @@ struct HomeView: View {
     @State private var createPrefillCourt: Court?
     @State private var error: String?
 
+    /// The dashboard is a real, always-presented native sheet. The tab bar
+    /// is pinned inside the sheet's bottom edge (Find My arrangement) —
+    /// sheets anchor to the screen bottom, so the bar never moves and stays
+    /// tappable at every detent. ProbeView documents why the system TabView
+    /// bar cannot be used instead.
+    @State private var dashboardUp = true
+
     var body: some View {
         ZStack {
             ExploreMapLayer(
@@ -56,29 +63,41 @@ struct HomeView: View {
             .ignoresSafeArea()
 
             topControls
-
-            BottomPanel {
-                switch tab {
-                case .explore:
-                    DashboardContent(
-                        profile: app.profile,
-                        hits: hits,
-                        requests: requests,
-                        connections: connections,
-                        listings: listings,
-                        onOpenMyHits: { tab = .myHits },
-                        onOpenConnections: { showConnections = true },
-                        onSelectListing: { selectedListing = $0 }
-                    )
-                case .myHits:
-                    MyHitsContent(embedded: true)
-                }
-            }
-
-            bottomBar
         }
         .task { await load() }
         .onChange(of: app.refreshTick) { Task { await load() } }
+        .sheet(isPresented: $dashboardUp, onDismiss: { dashboardUp = true }) {
+            panelSheet
+        }
+        .alert("Something went wrong", isPresented: .constant(error != nil)) {
+            Button("OK") { error = nil }
+        } message: { Text(error ?? "") }
+    }
+
+    private var panelSheet: some View {
+        Group {
+            switch tab {
+            case .explore:
+                DashboardContent(
+                    profile: app.profile,
+                    hits: hits,
+                    requests: requests,
+                    connections: connections,
+                    listings: listings,
+                    onOpenMyHits: { tab = .myHits },
+                    onOpenConnections: { showConnections = true },
+                    onSelectListing: { selectedListing = $0 }
+                )
+            case .myHits:
+                MyHitsContent(embedded: true)
+            }
+        }
+        .safeAreaInset(edge: .bottom) { barRow }
+        .presentationDetents([.height(230), .medium, .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled()
+        // Transient surfaces stack on top of the persistent sheet.
         .sheet(item: $selectedCourt) { court in
             CourtDetailSheet(court: court, allListings: listings) {
                 selectedCourt = nil
@@ -86,7 +105,6 @@ struct HomeView: View {
                 showCreate = true
             }
             .presentationDetents([.height(340), .large])
-            .presentationBackgroundInteraction(.enabled)
         }
         .sheet(item: $selectedListing) { listing in
             ListingDetailSheet(listing: listing, courts: courts)
@@ -113,9 +131,6 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showConnections) { ConnectionsView() }
-        .alert("Something went wrong", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
     }
 
     // MARK: chrome
@@ -149,37 +164,37 @@ struct HomeView: View {
         }
     }
 
-    private var bottomBar: some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 12) {
-                HStack(spacing: 2) {
-                    barItem(.explore, icon: "map.fill", label: "Explore")
-                    Button { showCreate = true } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .background(Theme.accent, in: Circle())
-                    }
-                    .padding(.horizontal, 6)
-                    barItem(.myHits, icon: "calendar", label: "My Hits")
+    private var barRow: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 2) {
+                barItem(.explore, icon: "map.fill", label: "Explore")
+                Button { showCreate = true } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 46, height: 46)
+                        .background(Theme.accent, in: Circle())
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .glass(in: Capsule())
-
-                Button { showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 54, height: 54)
-                        .glass(in: Circle())
-                }
-                .accessibilityLabel("Search")
+                .padding(.horizontal, 6)
+                barItem(.myHits, icon: "calendar", label: "My Hits")
             }
-            .padding(.bottom, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glass(in: Capsule())
+
+            Button { showSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 54, height: 54)
+                    .glass(in: Circle())
+            }
+            .accessibilityLabel("Search")
         }
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .frame(maxWidth: .infinity)
+        .background(.ultraThinMaterial)
     }
 
     private func barItem(_ t: PanelTab, icon: String, label: String) -> some View {
@@ -230,74 +245,6 @@ extension View {
     }
 }
 
-// MARK: - Draggable bottom panel (peek / mid / full)
-
-/// True only when the panel is at full height — content scroll views
-/// should disable scrolling otherwise so drags resize the panel.
-private struct PanelExpandedKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
-extension EnvironmentValues {
-    var panelExpanded: Bool {
-        get { self[PanelExpandedKey.self] }
-        set { self[PanelExpandedKey.self] = newValue }
-    }
-}
-
-struct BottomPanel<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    private enum Detent: CaseIterable { case peek, mid, full }
-    @State private var detent: Detent = .mid
-    @GestureState private var drag: CGFloat = 0
-
-    var body: some View {
-        GeometryReader { geo in
-            let heights: [Detent: CGFloat] = [
-                .peek: 200,
-                .mid: geo.size.height * 0.47,
-                .full: geo.size.height - 66,
-            ]
-            let target = heights[detent] ?? 300
-            let h = min(max(140, target - drag), geo.size.height - 60)
-
-            VStack(spacing: 0) {
-                Capsule()
-                    .fill(.tertiary)
-                    .frame(width: 36, height: 5)
-                    .padding(.top, 9)
-                    .padding(.bottom, 5)
-                content
-                    .environment(\.panelExpanded, detent == .full)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: h, alignment: .top)
-            .background(
-                .regularMaterial,
-                in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
-            )
-            .shadow(color: .black.opacity(0.14), radius: 14, y: -3)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .gesture(
-                DragGesture(minimumDistance: 8)
-                    .updating($drag) { value, state, _ in
-                        state = value.translation.height
-                    }
-                    .onEnded { value in
-                        let projected = target - value.translation.height
-                            - value.predictedEndTranslation.height * 0.25
-                        detent = Detent.allCases.min {
-                            abs((heights[$0] ?? 0) - projected) < abs((heights[$1] ?? 0) - projected)
-                        } ?? .mid
-                    }
-            )
-            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
-            .ignoresSafeArea(edges: .bottom)
-        }
-    }
-}
-
 // MARK: - Dashboard (Explore tab panel)
 
 struct DashboardContent: View {
@@ -309,8 +256,6 @@ struct DashboardContent: View {
     let onOpenMyHits: () -> Void
     let onOpenConnections: () -> Void
     let onSelectListing: (MapListing) -> Void
-
-    @Environment(\.panelExpanded) private var panelExpanded
 
     private var othersListings: [MapListing] {
         listings.filter { $0.ownerId != profile?.id }
@@ -470,9 +415,7 @@ struct DashboardContent: View {
             .padding(.horizontal, 20)
             .padding(.top, 6)
         }
-        .contentMargins(.bottom, 120, for: .scrollContent)
         .scrollIndicators(.hidden)
-        .scrollDisabled(!panelExpanded)
     }
 }
 
