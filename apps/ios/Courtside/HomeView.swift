@@ -36,12 +36,12 @@ struct HomeView: View {
     @State private var requests: [MyRequest] = []
     @State private var mapCenter = CLLocationCoordinate2D(latitude: 34.012, longitude: -118.472)
 
-    /// One camera for the whole app — tabs swap the card, never the map.
-    @State private var camera: MapCameraPosition = .region(
-        MKCoordinateRegion(
-            center: .init(latitude: 34.012, longitude: -118.472),
-            span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
-        )
+    /// One region for the whole app — tabs swap the card, never the map.
+    /// Concrete values (not MapCameraPosition) so every tab's map can
+    /// re-seed itself to the exact same frame on appear.
+    @State private var mapRegion = MKCoordinateRegion(
+        center: .init(latitude: 34.012, longitude: -118.472),
+        span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
     )
 
     @State private var selectedCourt: Court?
@@ -77,12 +77,7 @@ struct HomeView: View {
                     .toolbarVisibility(hideBar ? .hidden : .visible, for: .tabBar)
             }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchTab(
-                    courts: courts,
-                    listings: listings,
-                    onCourt: { tab = .explore; selectedCourt = $0 },
-                    onListing: { tab = .explore; selectedListing = $0 }
-                )
+                searchTab
             }
         }
         .tint(.blue) // selected tab is blue; content re-tints to the app accent
@@ -120,7 +115,7 @@ struct HomeView: View {
                 mode: mode,
                 courts: courts,
                 listings: listings,
-                camera: $camera,
+                region: $mapRegion,
                 mapCenter: $mapCenter,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
@@ -152,7 +147,7 @@ struct HomeView: View {
                 mode: .available,
                 courts: courts,
                 listings: listings,
-                camera: $camera,
+                region: $mapRegion,
                 mapCenter: $mapCenter,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
@@ -181,7 +176,7 @@ struct HomeView: View {
                 mode: .available,
                 courts: courts,
                 listings: listings,
-                camera: $camera,
+                region: $mapRegion,
                 mapCenter: $mapCenter,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
@@ -190,6 +185,33 @@ struct HomeView: View {
 
             FloatingPane(onOverDrag: setBarHidden) {
                 MyHitsContent(embedded: true)
+            }
+        }
+        .tint(Theme.accent)
+    }
+
+    /// Search: a full-width card rising near the top; the map stays
+    /// visible behind it. The system search field lives in the bar.
+    private var searchTab: some View {
+        ZStack {
+            ExploreMapLayer(
+                mode: .available,
+                courts: courts,
+                listings: listings,
+                region: $mapRegion,
+                mapCenter: $mapCenter,
+                onSelectCourt: { selectedCourt = $0 },
+                onSelectListing: { selectedListing = $0 }
+            )
+            .ignoresSafeArea()
+
+            FloatingPane(forceFull: true, onOverDrag: setBarHidden) {
+                SearchCard(
+                    courts: courts,
+                    listings: listings,
+                    onCourt: { tab = .explore; selectedCourt = $0 },
+                    onListing: { tab = .explore; selectedListing = $0 }
+                )
             }
         }
         .tint(Theme.accent)
@@ -292,12 +314,18 @@ struct FloatingPane<Content: View>: View {
                 .full: geo.size.height - 64,
             ]
             let peekH = heights[.peek] ?? 224
+            let fullH = heights[.full] ?? 600
+            let midH = heights[.mid] ?? 300
             let target = heights[detent] ?? 300
             let raw = target - drag
             // Rubber-band below the floor instead of shrinking further.
             let h = raw >= peekH
                 ? min(raw, geo.size.height - 56)
                 : peekH - (peekH - raw) * 0.35
+            // Native-sheet side gaps at rest that dissolve to full width
+            // as the card is pulled toward full height.
+            let progress = fullH > midH ? max(0, min(1, (h - midH) / (fullH - midH))) : 1
+            let sideInset = 9 * (1 - progress)
 
             // Grounded card: full width, extends under the floating system
             // bar to the screen bottom — the glass bar reads as part of the
@@ -317,6 +345,7 @@ struct FloatingPane<Content: View>: View {
                         topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
                 )
                 .shadow(color: .black.opacity(0.13), radius: 16, y: -3)
+                .padding(.horizontal, sideInset)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .gesture(
                     DragGesture(minimumDistance: 8)
@@ -560,9 +589,9 @@ struct StatTile: View {
     }
 }
 
-// MARK: - Search tab (native role: .search)
+// MARK: - Search card (content of the native search-role tab)
 
-struct SearchTab: View {
+struct SearchCard: View {
     let courts: [Court]
     let listings: [MapListing]
     let onCourt: (Court) -> Void
@@ -632,8 +661,12 @@ struct SearchTab: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 90, for: .scrollContent)
             .searchable(text: $query, prompt: "Courts, players…")
             .navigationTitle("Search")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 }

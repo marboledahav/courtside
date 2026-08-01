@@ -12,12 +12,17 @@ struct ExploreMapLayer: View {
     let mode: ExploreMode
     let courts: [Court]
     let listings: [MapListing]
-    /// Camera is owned by the shell and shared across tabs so switching
-    /// tabs never teleports the map — only the card content changes.
-    @Binding var camera: MapCameraPosition
+    /// Shared source of truth for the visible region, as CONCRETE values.
+    /// (A shared MapCameraPosition binding cannot sync user pans — after
+    /// user interaction it becomes an opaque user-positioned state, which
+    /// is why sibling maps drifted apart.) Each map writes its region here
+    /// and re-seeds its own camera from it whenever its tab appears.
+    @Binding var region: MKCoordinateRegion
     @Binding var mapCenter: CLLocationCoordinate2D
     let onSelectCourt: (Court) -> Void
     let onSelectListing: (MapListing) -> Void
+
+    @State private var camera: MapCameraPosition = .automatic
 
     var body: some View {
         Map(position: $camera) {
@@ -40,6 +45,10 @@ struct ExploreMapLayer: View {
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .onMapCameraChange(frequency: .onEnd) { ctx in
             mapCenter = ctx.camera.centerCoordinate
+            region = ctx.region
+        }
+        .onAppear {
+            camera = .region(region)
         }
     }
 }
