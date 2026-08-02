@@ -700,12 +700,12 @@ struct SearchCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .padding(.horizontal, 24)
-                    .padding(.top, 3)
+                    .padding(.top, 1)
             }
 
             searchField
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, 14)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -754,11 +754,11 @@ struct SearchCard: View {
                 focused = false
                 onClose()
             } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 34))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Color(.secondaryLabel))
-                    .frame(width: 44, height: 44)
+                Image(systemName: "xmark")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 54, height: 54)
+                    .glass(in: Circle())
             }
             .accessibilityLabel("Close search")
         }
@@ -824,7 +824,7 @@ struct SearchCard: View {
                     .foregroundStyle(.primary)
                     .frame(width: 30)
                 Text(title)
-                    .font(.body.weight(.semibold))
+                    .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.primary)
                 Spacer()
             }
