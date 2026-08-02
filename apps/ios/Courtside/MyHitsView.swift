@@ -99,28 +99,44 @@ struct MyHitsContent: View {
         }
     }
 
-    /// Empty schedule: make your next move — a knotted line whose two
-    /// arrowed tails sweep down toward the bar's Create and Search buttons.
+    @Environment(\.paneOvershoot) private var paneOvershoot
+    @Environment(\.paneUndershoot) private var paneUndershoot
+
+    /// Empty schedule: make your next move.
+    /// * Icon + copy parallax at half the card's rate, ending page-centered
+    ///   when the card is pulled to full.
+    /// * Two knotted, arrow-tipped lines pinned to the card BOTTOM (screen-
+    ///   fixed while dragging), pointing at the bar's Create and Search —
+    ///   and they poof away once the card reaches full.
     private var emptyState: some View {
-        VStack(spacing: 4) {
-            Spacer().frame(height: 22)
-            Image(systemName: "figure.run")
-                .font(.system(size: 38, weight: .light))
-                .foregroundStyle(Color(.secondaryLabel))
-                .padding(.bottom, 4)
-            Text("Make your next move")
-                .font(.title3.weight(.semibold))
-            Text("Search nearby activity or create one around your availability")
-                .font(.subheadline)
-                .foregroundStyle(Color(.secondaryLabel))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            TieShape()
-                .stroke(Color(.tertiaryLabel),
-                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, 6)
-                .padding(.bottom, 92)
+        ZStack {
+            VStack(spacing: 4) {
+                Spacer().frame(height: 22 + paneOvershoot * 0.5)
+                Image(systemName: "figure.run")
+                    .font(.system(size: 38, weight: .light))
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .padding(.bottom, 4)
+                Text("Make your next move")
+                    .font(.title3.weight(.semibold))
+                Text("Search nearby activity or create one around your availability")
+                    .font(.subheadline)
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+                Spacer()
+            }
+
+            VStack {
+                Spacer()
+                TieShape()
+                    .stroke(Color(.systemGray4),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .frame(height: 88)
+                    .padding(.bottom, 84)
+                    .opacity(panelExpanded ? 0 : Double(max(0, 1 - paneUndershoot / 90)))
+                    .scaleEffect(panelExpanded ? 0.8 : 1)
+                    .animation(.easeOut(duration: 0.22), value: panelExpanded)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -149,36 +165,44 @@ struct MyHitsContent: View {
     }
 }
 
-/// A knot (circle) with two curved tails sweeping down, ending in
-/// arrowheads aimed at the tab bar's Create item and Search circle.
+/// Two independent curvy lines, each tied with a small loop-knot along
+/// its length, ending in arrowheads aimed at the tab bar's Create item
+/// and Search circle. Distinct starting points, no origin circle.
 struct TieShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        let cx = rect.midX
-        let top: CGFloat = 6
-        let leftX = rect.width * 0.41   // ~ bar Create item
-        let rightX = rect.width * 0.87  // ~ bar Search circle
+        let w = rect.width
+        let h = rect.height
         let endY = rect.maxY
+        let leftEnd = CGPoint(x: w * 0.41, y: endY)    // ~ bar Create
+        let rightEnd = CGPoint(x: w * 0.87, y: endY)   // ~ bar Search
 
-        p.addEllipse(in: CGRect(x: cx - 6, y: top, width: 12, height: 12))
+        // Line A -> Create: starts left of center, knot mid-way.
+        let aStart = CGPoint(x: rect.midX - 30, y: 4)
+        let aKnot = CGPoint(x: w * 0.43, y: h * 0.45)
+        p.move(to: aStart)
+        p.addQuadCurve(to: aKnot,
+                       control: CGPoint(x: rect.midX - 66, y: h * 0.20))
+        p.addArc(center: CGPoint(x: aKnot.x, y: aKnot.y + 8), radius: 8,
+                 startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+        p.addQuadCurve(to: leftEnd,
+                       control: CGPoint(x: leftEnd.x - 8, y: h * 0.78))
 
-        p.move(to: CGPoint(x: cx - 5, y: top + 13))
-        p.addCurve(
-            to: CGPoint(x: leftX, y: endY),
-            control1: CGPoint(x: cx - 64, y: top + 44),
-            control2: CGPoint(x: leftX, y: endY - 46)
-        )
-        p.move(to: CGPoint(x: cx + 5, y: top + 13))
-        p.addCurve(
-            to: CGPoint(x: rightX, y: endY),
-            control1: CGPoint(x: cx + 64, y: top + 44),
-            control2: CGPoint(x: rightX, y: endY - 46)
-        )
+        // Line B -> Search: starts right of center, a touch lower.
+        let bStart = CGPoint(x: rect.midX + 18, y: 14)
+        let bKnot = CGPoint(x: w * 0.68, y: h * 0.40)
+        p.move(to: bStart)
+        p.addQuadCurve(to: bKnot,
+                       control: CGPoint(x: rect.midX + 46, y: h * 0.12))
+        p.addArc(center: CGPoint(x: bKnot.x, y: bKnot.y + 8), radius: 8,
+                 startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+        p.addQuadCurve(to: rightEnd,
+                       control: CGPoint(x: rightEnd.x + 5, y: h * 0.75))
 
-        for x in [leftX, rightX] {
-            p.move(to: CGPoint(x: x - 5, y: endY - 7))
-            p.addLine(to: CGPoint(x: x, y: endY))
-            p.addLine(to: CGPoint(x: x + 5, y: endY - 7))
+        for end in [leftEnd, rightEnd] {
+            p.move(to: CGPoint(x: end.x - 6, y: endY - 8))
+            p.addLine(to: end)
+            p.addLine(to: CGPoint(x: end.x + 6, y: endY - 8))
         }
         return p
     }

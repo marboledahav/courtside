@@ -199,7 +199,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, tall: true, onOverDrag: setBarHidden) {
                 MyHitsContent(
                     embedded: true,
                     onCreate: { tab = .create },
@@ -318,6 +318,29 @@ extension EnvironmentValues {
     }
 }
 
+/// Live height beyond the mid detent (0 at/below mid) — lets content
+/// parallax against the card as it's dragged toward full.
+private struct PaneOvershootKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+/// Live drop below the mid detent (0 at/above mid) — lets content fade
+/// decorations out as the card is pushed down toward peek.
+private struct PaneUndershootKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var paneOvershoot: CGFloat {
+        get { self[PaneOvershootKey.self] }
+        set { self[PaneOvershootKey.self] = newValue }
+    }
+    var paneUndershoot: CGFloat {
+        get { self[PaneUndershootKey.self] }
+        set { self[PaneUndershootKey.self] = newValue }
+    }
+}
+
 /// A pane styled to the iOS 26 floating-card sheet spec: inset from the
 /// screen edges, continuous corners, no grabber. Below its floor it
 /// rubber-bands and reports over-drag so the shell can slide the system
@@ -377,6 +400,8 @@ struct FloatingPane<Content: View>: View {
                 }
                 content
                     .environment(\.panelExpanded, detent == .full)
+                    .environment(\.paneOvershoot, max(0, h - (heights[.mid] ?? h)))
+                    .environment(\.paneUndershoot, max(0, (heights[.mid] ?? h) - h))
             }
                 .padding(.top, showsGrabber ? 0 : 14)
                 .frame(maxWidth: .infinity)
