@@ -694,17 +694,18 @@ struct SearchCard: View {
                 .padding(.top, 5)
 
             if !showingResults {
-                Text("Search a player or coach, or describe your ideal session")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color(.secondaryLabel))
-                    .lineSpacing(3)
+                Text("Search players, coaches, or describe your ideal session")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .padding(.horizontal, 24)
                     .padding(.top, 8)
             }
 
             searchField
-                .padding(.horizontal, 24)
-                .padding(.top, 22)
+                .padding(.horizontal, 16)
+                .padding(.top, 20)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -801,8 +802,8 @@ struct SearchCard: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 56)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(height: 48)
+        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var browseBy: some View {
@@ -941,12 +942,12 @@ struct SearchCard: View {
                         .lineLimit(1)
                     Text(meta1)
                         .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
+                        .foregroundStyle(Color(.tertiaryLabel))
                         .lineLimit(1)
                     if let meta2 {
                         Text(meta2)
                             .font(.subheadline)
-                            .foregroundStyle(Color(.secondaryLabel))
+                            .foregroundStyle(Color(.tertiaryLabel))
                             .lineLimit(1)
                     }
                 }
