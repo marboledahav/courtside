@@ -205,7 +205,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(forceFull: true, onOverDrag: setBarHidden) {
+            FloatingPane(forceFull: true, tall: true, onOverDrag: setBarHidden) {
                 SearchCard(
                     courts: courts,
                     listings: listings,
@@ -298,6 +298,8 @@ extension EnvironmentValues {
 /// tab bar away with the gesture (the Flighty choreography).
 struct FloatingPane<Content: View>: View {
     var forceFull = false
+    /// Tall cards (search) rise nearly to the top of the safe area.
+    var tall = false
     var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
@@ -311,7 +313,7 @@ struct FloatingPane<Content: View>: View {
             let heights: [Detent: CGFloat] = [
                 .peek: 224,
                 .mid: geo.size.height * 0.46,
-                .full: geo.size.height - 64,
+                .full: geo.size.height - (tall ? 8 : 64),
             ]
             let peekH = heights[.peek] ?? 224
             let fullH = heights[.full] ?? 600
@@ -598,6 +600,7 @@ struct SearchCard: View {
     let onListing: (MapListing) -> Void
 
     @State private var query = ""
+    @FocusState private var focused: Bool
 
     private var matchedCourts: [Court] {
         query.isEmpty ? courts
@@ -611,10 +614,32 @@ struct SearchCard: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Search")
+                .font(.title3.bold())
+                .padding(.horizontal, 20)
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color(.secondaryLabel))
+                TextField("Location, player, or court", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($focused)
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color(.tertiaryLabel))
+                    }
+                }
+            }
+            .padding(11)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 20)
+
             List {
                 if !matchedListings.isEmpty {
-                    Section("Available now") {
+                    Section("Players available") {
                         ForEach(matchedListings) { l in
                             Button { onListing(l) } label: {
                                 HStack {
@@ -625,48 +650,56 @@ struct SearchCard: View {
                                             .foregroundStyle(.primary)
                                         Text("\(l.windowStart, format: .dateTime.weekday().hour().minute()) · \(l.courtName ?? "Flexible area")")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color(.secondaryLabel))
                                     }
                                     Spacer()
-                                    if let p = l.priceCents { Text(p.asPrice).bold() }
+                                    if let p = l.priceCents {
+                                        Text(p.asPrice).bold().monospacedDigit()
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Section("Courts") {
-                    ForEach(matchedCourts) { c in
-                        Button { onCourt(c) } label: {
-                            HStack {
-                                Image(systemName: "sportscourt.fill")
-                                    .foregroundStyle(Color(.systemIndigo))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.name)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                    if let a = c.address {
-                                        Text(a).font(.caption).foregroundStyle(.secondary)
+                if !matchedCourts.isEmpty {
+                    Section("Courts") {
+                        ForEach(matchedCourts) { c in
+                            Button { onCourt(c) } label: {
+                                HStack {
+                                    Image(systemName: "sportscourt.fill")
+                                        .foregroundStyle(Color(.systemIndigo))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(c.name)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                        if let a = c.address {
+                                            Text(a)
+                                                .font(.caption)
+                                                .foregroundStyle(Color(.secondaryLabel))
+                                        }
                                     }
-                                }
-                                Spacer()
-                                if c.activeListingCount > 0 {
-                                    Text("\(c.activeListingCount)")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.white)
-                                        .frame(width: 22, height: 22)
-                                        .background(Theme.accent, in: Circle())
+                                    Spacer()
+                                    if c.activeListingCount > 0 {
+                                        Text("\(c.activeListingCount)")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(.white)
+                                            .frame(width: 22, height: 22)
+                                            .background(Theme.accent, in: Circle())
+                                    }
                                 }
                             }
                         }
                     }
+                }
+                if matchedCourts.isEmpty && matchedListings.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Color.clear)
                 }
             }
             .scrollContentBackground(.hidden)
+            .contentMargins(.top, 4, for: .scrollContent)
             .contentMargins(.bottom, 90, for: .scrollContent)
-            .searchable(text: $query, prompt: "Courts, players…")
-            .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
         }
+        .onAppear { focused = true }
     }
 }
