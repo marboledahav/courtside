@@ -286,59 +286,31 @@ struct HomeView: View {
 /// Plain silhouette avatar; tapping opens the native menu with the
 /// three account actions.
 struct ProfileAvatarMenu: View {
-    @State private var open = false
     @State private var showProfile = false
     @State private var showFinances = false
     @State private var showSettings = false
 
     var body: some View {
-        Button { open = true } label: {
+        Menu {
+            Button { showProfile = true } label: {
+                Label("Edit Profile", systemImage: "person.crop.circle")
+            }
+            Button { showFinances = true } label: {
+                Label("Manage Finances", systemImage: "creditcard")
+            }
+            Button { showSettings = true } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+        } label: {
             Image(systemName: "person.crop.circle.fill")
                 .font(.system(size: 41))
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, Color(.systemGray3))
         }
-        .buttonStyle(.plain)
-        // Anchored popover instead of Menu: guaranteed to blur in BELOW
-        // the avatar, over the card — Menu picks its own direction.
-        .popover(isPresented: $open, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
-            VStack(alignment: .leading, spacing: 0) {
-                menuRow("Edit Profile", icon: "person.crop.circle") { showProfile = true }
-                Divider().padding(.leading, 50)
-                menuRow("Manage Finances", icon: "creditcard") { showFinances = true }
-                Divider().padding(.leading, 50)
-                menuRow("Settings", icon: "gearshape") { showSettings = true }
-            }
-            .padding(.vertical, 5)
-            .frame(width: 240)
-            .presentationCompactAdaptation(.popover)
-        }
+        .menuOrder(.fixed)
         .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showFinances) { FinancesSheet() }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
-    }
-
-    private func menuRow(_ title: String, icon: String,
-                         action: @escaping () -> Void) -> some View {
-        Button {
-            open = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: action)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(.primary)
-                    .frame(width: 24)
-                Text(title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
