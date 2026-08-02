@@ -200,7 +200,11 @@ struct HomeView: View {
             .ignoresSafeArea()
 
             FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
-                MyHitsContent(embedded: true)
+                MyHitsContent(
+                    embedded: true,
+                    onCreate: { tab = .create },
+                    onSearch: { tab = .search }
+                )
             }
         }
         .tint(Theme.accent)
