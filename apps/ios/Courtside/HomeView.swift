@@ -616,7 +616,7 @@ struct SearchCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Search")
-                .font(.title3.bold())
+                .font(.title2.bold())
                 .padding(.horizontal, 20)
 
             HStack(spacing: 8) {

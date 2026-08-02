@@ -31,7 +31,7 @@ struct MyHitsContent: View {
         VStack(alignment: .leading, spacing: 0) {
             if embedded {
                 Text("Schedule")
-                    .font(.title3.bold())
+                    .font(.title2.bold())
                     .padding(.horizontal, 20)
                     .padding(.top, 6)
             }
