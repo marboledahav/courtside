@@ -132,7 +132,7 @@ struct MyHitsContent: View {
                     .stroke(Color(.systemGray4),
                             style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     .frame(height: 88)
-                    .padding(.bottom, 84)
+                    .padding(.bottom, 96)
                     .opacity(panelExpanded ? 0 : Double(max(0, 1 - paneUndershoot / 90)))
                     .scaleEffect(panelExpanded ? 0.8 : 1)
                     .animation(.easeOut(duration: 0.22), value: panelExpanded)
