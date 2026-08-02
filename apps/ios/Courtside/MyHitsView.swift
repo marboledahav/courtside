@@ -30,7 +30,7 @@ struct MyHitsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if embedded {
-                Text("My Hits")
+                Text("Schedule")
                     .font(.title3.bold())
                     .padding(.horizontal, 20)
                     .padding(.top, 6)

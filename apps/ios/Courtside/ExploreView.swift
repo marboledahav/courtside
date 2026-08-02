@@ -312,7 +312,7 @@ struct ListingDetailSheet: View {
                     }
                 } else if sent {
                     Section {
-                        Label("Request sent — you'll see it in My Hits.",
+                        Label("Request sent — you'll see it in your Schedule.",
                               systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Theme.accent)
                     }

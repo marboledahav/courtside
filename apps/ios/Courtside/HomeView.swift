@@ -72,7 +72,7 @@ struct HomeView: View {
             Tab("Create", systemImage: "plus", value: AppTab.create) {
                 createTab
             }
-            Tab("My Hits", systemImage: "calendar", value: AppTab.myHits) {
+            Tab("Schedule", systemImage: "calendar", value: AppTab.myHits) {
                 myHitsTab
                     .toolbarVisibility(hideBar ? .hidden : .visible, for: .tabBar)
             }
