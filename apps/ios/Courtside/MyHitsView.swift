@@ -34,10 +34,14 @@ struct MyHitsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if embedded {
-                Text("Your Schedule")
-                    .font(.title2.bold())
-                    .padding(.horizontal, 20)
-                    .padding(.top, 6)
+                HStack(alignment: .center) {
+                    Text("Your Schedule")
+                        .font(.title2.bold())
+                    Spacer()
+                    ProfileAvatarMenu()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
             }
             if embedded && isEmptyState {
                 emptyState

@@ -51,7 +51,6 @@ struct HomeView: View {
     @State private var paneDetent: PaneDetent = .mid
     /// Where closing the Create card returns to.
     @State private var lastCardTab: AppTab = .explore
-    @State private var showProfile = false
     @State private var showConnections = false
     @State private var createPrefillCourt: Court?
     @State private var error: String?
@@ -116,7 +115,6 @@ struct HomeView: View {
             ListingDetailSheet(listing: listing, courts: courts)
                 .presentationDetents([.height(440), .large])
         }
-        .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showConnections) { ConnectionsView() }
         .alert("Something went wrong", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
@@ -246,13 +244,6 @@ struct HomeView: View {
     private var topControls: some View {
         VStack {
             HStack {
-                Button { showProfile = true } label: {
-                    Text(String((app.profile?.displayName ?? "?").prefix(1)))
-                        .font(.headline)
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                        .glass(in: Circle())
-                }
                 Spacer()
                 Button {
                     withAnimation(.snappy) {
@@ -287,6 +278,95 @@ struct HomeView: View {
         } catch {
             self.error = friendlyError(error)
         }
+    }
+}
+
+// MARK: - Profile avatar menu (in card headers)
+
+/// Plain silhouette avatar; tapping opens the native menu with the
+/// three account actions.
+struct ProfileAvatarMenu: View {
+    @State private var showProfile = false
+    @State private var showFinances = false
+    @State private var showSettings = false
+
+    var body: some View {
+        Menu {
+            Button { showProfile = true } label: {
+                Label("Edit Profile", systemImage: "person.crop.circle")
+            }
+            Button { showFinances = true } label: {
+                Label("Manage Finances", systemImage: "creditcard")
+            }
+            Button { showSettings = true } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+        } label: {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.system(size: 46))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color(.systemGray2))
+        }
+        .sheet(isPresented: $showProfile) { ProfileView() }
+        .sheet(isPresented: $showFinances) { FinancesSheet() }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+}
+
+struct FinancesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 8) {
+                Image(systemName: "banknote")
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                    .padding(.bottom, 6)
+                Text("No earnings yet")
+                    .font(.title3.weight(.semibold))
+                Text("Payouts unlock when paid sessions go live.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color(.secondaryLabel))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle("Manage Finances")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .tint(Theme.accent)
+    }
+}
+
+struct SettingsSheet: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Version") { Text("0.1.0") }
+                }
+                Section {
+                    Button("Sign out", role: .destructive) {
+                        Task { await app.signOut() }
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .tint(Theme.accent)
     }
 }
 
@@ -494,12 +574,16 @@ struct DashboardContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Welcome, \(firstName)")
-                        .font(.title2.bold())
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Welcome, \(firstName)")
+                            .font(.title2.bold())
+                        Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.secondaryLabel))
+                    }
+                    Spacer()
+                    ProfileAvatarMenu()
                 }
 
                 HStack(spacing: 10) {
