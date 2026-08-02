@@ -303,9 +303,9 @@ struct ProfileAvatarMenu: View {
             }
         } label: {
             Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 46))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Color(.systemGray2))
+                .font(.system(size: 41))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color(.systemGray3))
         }
         .sheet(isPresented: $showProfile) { ProfileView() }
         .sheet(isPresented: $showFinances) { FinancesSheet() }
@@ -449,7 +449,7 @@ struct FloatingPane<Content: View>: View {
         GeometryReader { geo in
             let heights: [Detent: CGFloat] = [
                 .peek: 224,
-                .mid: geo.size.height * 0.46,
+                .mid: geo.size.height * 0.52,
                 // tall: to the top of the page, status bar excluded
                 .full: geo.size.height - (tall ? 2 : 64),
             ]
@@ -575,9 +575,9 @@ struct DashboardContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 7) {
                         Text("Welcome, \(firstName)")
-                            .font(.title2.bold())
+                            .font(.system(size: 25, weight: .heavy))
                         Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
                             .font(.subheadline)
                             .foregroundStyle(Color(.secondaryLabel))

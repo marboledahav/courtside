@@ -39,7 +39,7 @@ struct CreateListingView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text("Post availability")
-                        .font(.title2.bold())
+                        .font(.system(size: 25, weight: .heavy))
                     Spacer()
                     Button {
                         onClose?()
