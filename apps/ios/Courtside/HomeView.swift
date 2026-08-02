@@ -449,7 +449,7 @@ struct FloatingPane<Content: View>: View {
         GeometryReader { geo in
             let heights: [Detent: CGFloat] = [
                 .peek: 224,
-                .mid: geo.size.height * 0.52,
+                .mid: geo.size.height * 0.56,
                 // tall: to the top of the page, status bar excluded
                 .full: geo.size.height - (tall ? 2 : 64),
             ]
@@ -574,16 +574,16 @@ struct DashboardContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center) {
                         Text("Welcome, \(firstName)")
-                            .font(.system(size: 25, weight: .heavy))
-                        Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                            .font(.subheadline)
-                            .foregroundStyle(Color(.secondaryLabel))
+                            .font(.system(size: 27, weight: .bold))
+                        Spacer()
+                        ProfileAvatarMenu()
                     }
-                    Spacer()
-                    ProfileAvatarMenu()
+                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
                 }
 
                 HStack(spacing: 10) {

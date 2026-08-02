@@ -36,7 +36,7 @@ struct MyHitsContent: View {
             if embedded {
                 HStack(alignment: .center) {
                     Text("Your Schedule")
-                        .font(.system(size: 25, weight: .heavy))
+                        .font(.system(size: 27, weight: .bold))
                     Spacer()
                     ProfileAvatarMenu()
                 }
