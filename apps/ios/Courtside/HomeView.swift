@@ -694,13 +694,13 @@ struct SearchCard: View {
                 .padding(.top, 5)
 
             if !showingResults {
-                Text("Search people or describe an ideal session")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color(.tertiaryLabel))
+                Text("Search people, describe a session")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color(.secondaryLabel))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .padding(.horizontal, 24)
-                    .padding(.top, 8)
+                    .padding(.top, 3)
             }
 
             searchField
@@ -754,11 +754,11 @@ struct SearchCard: View {
                 focused = false
                 onClose()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.primary)
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 34))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Color(.secondaryLabel))
                     .frame(width: 44, height: 44)
-                    .glass(in: Circle())
             }
             .accessibilityLabel("Close search")
         }
@@ -811,7 +811,7 @@ struct SearchCard: View {
             browseRow(icon: "person.2", title: "Search players") { scope = .players }
             browseRow(icon: "graduationcap", title: "Get Coaching") { scope = .coaches }
             browseRow(icon: "mappin.and.ellipse", title: "Find a Venue") { scope = .courts }
-            browseRow(icon: "sparkles", title: "Let us match you") { focused = true }
+            browseRow(icon: "wand.and.stars", title: "Let us match you") { focused = true }
         }
     }
 
@@ -821,13 +821,12 @@ struct SearchCard: View {
             HStack(spacing: 14) {
                 Image(systemName: icon)
                     .font(.system(size: 21))
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(.primary)
                     .frame(width: 30)
                 Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer()
-                chevron
             }
             .padding(.vertical, 14)
             .frame(minHeight: 52)
