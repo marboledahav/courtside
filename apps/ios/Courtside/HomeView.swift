@@ -694,8 +694,8 @@ struct SearchCard: View {
                 .padding(.top, 5)
 
             if !showingResults {
-                Text("Search players, coaches, or describe your ideal session")
-                    .font(.subheadline.weight(.medium))
+                Text("Search people or describe an ideal session")
+                    .font(.body.weight(.medium))
                     .foregroundStyle(Color(.tertiaryLabel))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
