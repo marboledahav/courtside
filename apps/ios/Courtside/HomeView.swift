@@ -629,7 +629,7 @@ struct StatTile: View {
 // MARK: - Search card (immersive search destination, Flighty-style)
 
 enum BrowseScope {
-    case players, coaches, courts, sessions
+    case players, coaches, courts, match
 }
 
 struct SearchCard: View {
@@ -654,8 +654,6 @@ struct SearchCard: View {
 
     // MARK: matching
 
-    private var showingResults: Bool { !query.isEmpty || scope != nil }
-
     private var matchedListings: [MapListing] {
         let base = scope == .coaches ? listings.filter { $0.type == .lesson } : listings
         guard !query.isEmpty else { return base }
@@ -678,13 +676,29 @@ struct SearchCard: View {
         }
     }
 
-    private var showPlayers: Bool { scope == nil || scope == .players || scope == .coaches }
-    private var showSessions: Bool { scope == nil || scope == .sessions }
-    private var showCourts: Bool { scope == nil || scope == .courts }
     private var nothingFound: Bool {
-        (!showPlayers || matchedPlayers.isEmpty)
-        && (!showSessions || matchedListings.isEmpty)
-        && (!showCourts || matchedCourts.isEmpty)
+        matchedPlayers.isEmpty && matchedListings.isEmpty && matchedCourts.isEmpty
+    }
+
+    // MARK: per-scope header copy (fades between states)
+
+    private var headerTitle: String {
+        switch scope {
+        case nil: "Find a session"
+        case .players: "Find a player"
+        case .coaches: "Find a coach"
+        case .courts: "Find a venue"
+        case .match: "Describe"
+        }
+    }
+    private var headerMetadata: String {
+        switch scope {
+        case nil: "Search people, describe a session"
+        case .players: "Search players near you"
+        case .coaches: "Search coaches near you"
+        case .courts: "Search courts and venues near you"
+        case .match: "Describe an ideal session"
+        }
     }
 
     var body: some View {
@@ -693,12 +707,14 @@ struct SearchCard: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 5)
 
-            if !showingResults {
-                Text("Search people, describe a session")
+            if !(scope == nil && !query.isEmpty) {
+                Text(headerMetadata)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color(.secondaryLabel))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                    .id("meta-\(headerMetadata)")
+                    .transition(.opacity)
                     .padding(.horizontal, 24)
                     .padding(.top, -7)
             }
@@ -709,7 +725,10 @@ struct SearchCard: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if showingResults {
+                    if let scope {
+                        scopedBlock(scope)
+                            .padding(.top, 10)
+                    } else if !query.isEmpty {
                         if nothingFound {
                             noResults
                                 .padding(.top, 56)
@@ -729,6 +748,12 @@ struct SearchCard: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
+        .animation(.easeInOut(duration: 0.2), value: scope)
+        .onAppear {
+            // Re-entering search always starts at the general page.
+            scope = nil
+            query = ""
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2.2))
@@ -745,10 +770,12 @@ struct SearchCard: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            Text("Find a session")
+            Text(headerTitle)
                 .font(.largeTitle.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .id("title-\(headerTitle)")
+                .transition(.opacity)
             Spacer()
             Button {
                 focused = false
@@ -813,7 +840,7 @@ struct SearchCard: View {
             browseRow(icon: "graduationcap", title: "Get Coaching") { scope = .coaches }
             browseRow(icon: "mappin.and.ellipse", title: "Find a Venue") { scope = .courts }
             browseRow(icon: "point.topleft.down.curvedto.point.bottomright.up",
-                      title: "Let us match you") { focused = true }
+                      title: "Let us match you") { scope = .match; focused = true }
         }
     }
 
@@ -837,38 +864,79 @@ struct SearchCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Below the browse rows: nearby activity if any, else a quiet
-    /// "No suggestions" — and the always-present post pill.
+    /// Below the browse rows: nearby activity if any, then the post pill.
     private var suggestionsBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !listings.isEmpty {
                 sectionLabel("SUGGESTED")
                     .padding(.bottom, 2)
                 ForEach(listings.prefix(3)) { l in
-                    resultRow(
-                        avatarInitial: String(l.ownerName.prefix(1)),
-                        title: l.ownerName,
-                        meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
-                        meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
-                        price: l.priceCents
-                    ) { onListing(l) }
+                    playerSuggestionRow(l)
                 }
                 Spacer().frame(height: 14)
             }
-            Button(action: onPostRequest) {
-                Text("Post your availability")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
+            postPill
+        }
+    }
+
+    /// A scoped "filter" page: suggestions for that scope (live-filtered
+    /// by the query) or a quiet "No suggestions" — then the post pill.
+    @ViewBuilder
+    private func scopedBlock(_ s: BrowseScope) -> some View {
+        let isEmpty: Bool = switch s {
+        case .courts: matchedCourts.isEmpty
+        case .match: matchedListings.isEmpty
+        case .players, .coaches: matchedPlayers.isEmpty
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            if isEmpty {
+                Text("No suggestions")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color(.tertiaryLabel))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(.blue, in: Capsule())
+                    .padding(.vertical, 30)
+            } else {
+                sectionLabel("SUGGESTED")
+                    .padding(.top, 14)
+                    .padding(.bottom, 2)
+                switch s {
+                case .courts:
+                    ForEach(matchedCourts) { courtRow($0) }
+                case .match:
+                    ForEach(matchedListings.prefix(5)) { playerSuggestionRow($0) }
+                case .players, .coaches:
+                    ForEach(matchedPlayers) { playerSuggestionRow($0) }
+                }
+                Spacer().frame(height: 14)
             }
+            postPill
+        }
+    }
+
+    private func playerSuggestionRow(_ l: MapListing) -> some View {
+        resultRow(
+            avatarInitial: String(l.ownerName.prefix(1)),
+            title: l.ownerName,
+            meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
+            meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
+            price: l.priceCents
+        ) { onListing(l) }
+    }
+
+    private var postPill: some View {
+        Button(action: onPostRequest) {
+            Text("Post your availability")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(.blue, in: Capsule())
         }
     }
 
     private var results: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showPlayers && !matchedPlayers.isEmpty {
+            if !matchedPlayers.isEmpty {
                 sectionLabel(scope == .coaches ? "COACHES" : "BEST MATCHES")
                     .padding(.top, 26)
                     .padding(.bottom, 2)
@@ -883,7 +951,7 @@ struct SearchCard: View {
                     if l.id != matchedPlayers.last?.id { resultDivider }
                 }
             }
-            if showSessions && !matchedListings.isEmpty {
+            if !matchedListings.isEmpty {
                 sectionLabel("OPEN SESSIONS")
                     .padding(.top, 26)
                     .padding(.bottom, 2)
@@ -898,7 +966,7 @@ struct SearchCard: View {
                     if l.id != matchedListings.last?.id { resultDivider }
                 }
             }
-            if showCourts && !matchedCourts.isEmpty {
+            if !matchedCourts.isEmpty {
                 sectionLabel("COURTS NEARBY")
                     .padding(.top, 26)
                     .padding(.bottom, 2)
