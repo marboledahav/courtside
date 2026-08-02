@@ -206,8 +206,8 @@ struct HomeView: View {
         .tint(Theme.accent)
     }
 
-    /// Search: a full-width card rising near the top; the map stays
-    /// visible behind it. The system search field lives in the bar.
+    /// Search: an immersive, near-full-height card over the dimmed map.
+    /// The tab bar sits behind it while search is open; × exits.
     private var searchTab: some View {
         ZStack {
             ExploreMapLayer(
@@ -221,16 +221,24 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(detent: $paneDetent, tall: true, onOverDrag: setBarHidden) {
+            Color.black.opacity(0.12)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+
+            FloatingPane(detent: $paneDetent, tall: true, showsGrabber: true,
+                         onOverDrag: setBarHidden) {
                 SearchCard(
                     courts: courts,
                     listings: listings,
                     onCourt: { tab = .explore; selectedCourt = $0 },
-                    onListing: { tab = .explore; selectedListing = $0 }
+                    onListing: { tab = .explore; selectedListing = $0 },
+                    onClose: { tab = lastCardTab },
+                    onPostRequest: { tab = .create }
                 )
             }
         }
         .tint(Theme.accent)
+        .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     private var topControls: some View {
@@ -323,6 +331,8 @@ struct FloatingPane<Content: View>: View {
     @Binding var detent: PaneDetent
     /// Tall cards (search) rise nearly to the top of the safe area.
     var tall = false
+    /// Native drag indicator (search sheet spec).
+    var showsGrabber = false
     var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
@@ -354,9 +364,18 @@ struct FloatingPane<Content: View>: View {
             // Grounded card: full width, extends under the floating system
             // bar to the screen bottom — the glass bar reads as part of the
             // card rather than a separate layer below it.
-            content
-                .environment(\.panelExpanded, detent == .full)
-                .padding(.top, 14)
+            VStack(spacing: 0) {
+                if showsGrabber {
+                    Capsule()
+                        .fill(Color(.tertiaryLabel))
+                        .frame(width: 36, height: 5)
+                        .padding(.top, 9)
+                        .padding(.bottom, 13)
+                }
+                content
+                    .environment(\.panelExpanded, detent == .full)
+            }
+                .padding(.top, showsGrabber ? 0 : 14)
                 .frame(maxWidth: .infinity)
                 .frame(height: h, alignment: .top)
                 .background(
@@ -608,115 +627,451 @@ struct StatTile: View {
     }
 }
 
-// MARK: - Search card (content of the native search-role tab)
+// MARK: - Search card (immersive search destination, Flighty-style)
+
+enum BrowseScope {
+    case players, coaches, courts, sessions
+}
 
 struct SearchCard: View {
     let courts: [Court]
     let listings: [MapListing]
     let onCourt: (Court) -> Void
     let onListing: (MapListing) -> Void
+    let onClose: () -> Void
+    let onPostRequest: () -> Void
 
     @State private var query = ""
+    @State private var scope: BrowseScope?
     @FocusState private var focused: Bool
+    @State private var placeholderIndex = 0
 
-    private var matchedCourts: [Court] {
-        query.isEmpty ? courts
-            : courts.filter { $0.name.localizedCaseInsensitiveContains(query)
-                || ($0.address ?? "").localizedCaseInsensitiveContains(query) }
-    }
+    private static let placeholders = [
+        "4.0 player near Santa Monica tonight",
+        "tennis coach for beginner",
+        "public courts in Venice",
+        "hitting partner tomorrow morning",
+    ]
+
+    // MARK: matching
+
+    private var showingResults: Bool { !query.isEmpty || scope != nil }
+
     private var matchedListings: [MapListing] {
-        query.isEmpty ? listings
-            : listings.filter { $0.ownerName.localizedCaseInsensitiveContains(query)
-                || ($0.courtName ?? "").localizedCaseInsensitiveContains(query) }
+        let base = scope == .coaches ? listings.filter { $0.type == .lesson } : listings
+        guard !query.isEmpty else { return base }
+        return base.filter {
+            $0.ownerName.localizedCaseInsensitiveContains(query)
+            || ($0.courtName ?? "").localizedCaseInsensitiveContains(query)
+            || ($0.description ?? "").localizedCaseInsensitiveContains(query)
+        }
+    }
+    /// One row per player (their soonest listing carries the tap-through).
+    private var matchedPlayers: [MapListing] {
+        var seen = Set<UUID>()
+        return matchedListings.filter { seen.insert($0.ownerId).inserted }
+    }
+    private var matchedCourts: [Court] {
+        guard !query.isEmpty else { return courts }
+        return courts.filter {
+            $0.name.localizedCaseInsensitiveContains(query)
+            || ($0.address ?? "").localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var showPlayers: Bool { scope == nil || scope == .players || scope == .coaches }
+    private var showSessions: Bool { scope == nil || scope == .sessions }
+    private var showCourts: Bool { scope == nil || scope == .courts }
+    private var nothingFound: Bool {
+        (!showPlayers || matchedPlayers.isEmpty)
+        && (!showSessions || matchedListings.isEmpty)
+        && (!showCourts || matchedCourts.isEmpty)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Search")
-                .font(.title2.bold())
-                .padding(.horizontal, 20)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, 24)
+                .padding(.top, 5)
 
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
+            if !showingResults {
+                Text("Search nearby players, coaches, courts, and open sessions—or simply describe when, where, and how you want to play.")
+                    .font(.body)
                     .foregroundStyle(Color(.secondaryLabel))
-                TextField("Location, player, or court", text: $query)
+                    .lineSpacing(3)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+            }
+
+            searchField
+                .padding(.horizontal, 24)
+                .padding(.top, 22)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if showingResults {
+                        if nothingFound {
+                            noResults
+                                .padding(.top, 56)
+                        } else {
+                            results
+                        }
+                    } else {
+                        browseBy
+                            .padding(.top, 32)
+                        emptyState
+                            .padding(.top, 44)
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
+            .contentMargins(.bottom, 40, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.2))
+                if query.isEmpty && !focused {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        placeholderIndex = (placeholderIndex + 1) % Self.placeholders.count
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: pieces
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            Text("Find your next session")
+                .font(.largeTitle.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer()
+            Button {
+                focused = false
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .glass(in: Circle())
+            }
+            .accessibilityLabel("Close search")
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 19))
+                .foregroundStyle(Color(.secondaryLabel))
+            ZStack(alignment: .leading) {
+                if query.isEmpty {
+                    Group {
+                        if focused {
+                            Text("Player, coach, court, session, or anything you need")
+                        } else {
+                            Text(Self.placeholders[placeholderIndex])
+                                .id(placeholderIndex)
+                                .transition(.asymmetric(
+                                    insertion: .offset(y: 5).combined(with: .opacity),
+                                    removal: .offset(y: -5).combined(with: .opacity)))
+                        }
+                    }
+                    .font(.system(size: 17))
+                    .foregroundStyle(Color(.placeholderText))
+                    .lineLimit(1)
+                    .allowsHitTesting(false)
+                }
+                TextField("", text: $query)
+                    .font(.system(size: 17))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.search)
                     .focused($focused)
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Color(.tertiaryLabel))
-                    }
+            }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    scope = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color(.tertiaryLabel))
                 }
             }
-            .padding(11)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, 20)
-
-            List {
-                if !matchedListings.isEmpty {
-                    Section("Players available") {
-                        ForEach(matchedListings) { l in
-                            Button { onListing(l) } label: {
-                                HStack {
-                                    TypeBadge(type: l.type)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(l.ownerName)
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                        Text("\(l.windowStart, format: .dateTime.weekday().hour().minute()) · \(l.courtName ?? "Flexible area")")
-                                            .font(.caption)
-                                            .foregroundStyle(Color(.secondaryLabel))
-                                    }
-                                    Spacer()
-                                    if let p = l.priceCents {
-                                        Text(p.asPrice).bold().monospacedDigit()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if !matchedCourts.isEmpty {
-                    Section("Courts") {
-                        ForEach(matchedCourts) { c in
-                            Button { onCourt(c) } label: {
-                                HStack {
-                                    Image(systemName: "sportscourt.fill")
-                                        .foregroundStyle(Color(.systemIndigo))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(c.name)
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                        if let a = c.address {
-                                            Text(a)
-                                                .font(.caption)
-                                                .foregroundStyle(Color(.secondaryLabel))
-                                        }
-                                    }
-                                    Spacer()
-                                    if c.activeListingCount > 0 {
-                                        Text("\(c.activeListingCount)")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                            .frame(width: 22, height: 22)
-                                            .background(Theme.accent, in: Circle())
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if matchedCourts.isEmpty && matchedListings.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                        .listRowBackground(Color.clear)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 4, for: .scrollContent)
-            .contentMargins(.bottom, 90, for: .scrollContent)
         }
-        .onAppear { focused = true }
+        .padding(.horizontal, 16)
+        .frame(height: 56)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var browseBy: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionLabel("BROWSE BY")
+                .padding(.bottom, 4)
+            browseRow(icon: "person.2", title: "Players",
+                      subtitle: "Match by sport, level, distance, and availability") { scope = .players }
+            divider
+            browseRow(icon: "graduationcap", title: "Coaches",
+                      subtitle: "Browse lessons, paid sessions, and training") { scope = .coaches }
+            divider
+            browseRow(icon: "mappin.and.ellipse", title: "Courts & venues",
+                      subtitle: "Find nearby places to play") { scope = .courts }
+            divider
+            browseRow(icon: "clock", title: "Open sessions",
+                      subtitle: "See games, practices, and listings happening soon") { scope = .sessions }
+        }
+    }
+
+    private func browseRow(icon: String, title: String, subtitle: String,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 21))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                chevron
+            }
+            .padding(.vertical, 13)
+            .frame(minHeight: 70)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "sparkle.magnifyingglass")
+                .font(.system(size: 50, weight: .light))
+                .foregroundStyle(Color(.tertiaryLabel))
+                .padding(.bottom, 10)
+            Text("Start with whatever you know")
+                .font(.title3.weight(.semibold))
+            Text("A sport, level, time, or place is enough. We'll surface the best nearby players, coaches, courts, and sessions.")
+                .font(.subheadline)
+                .foregroundStyle(Color(.secondaryLabel))
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.bottom, 16)
+            Button {
+                focused = true
+            } label: {
+                Label("Describe your ideal session", systemImage: "sparkles")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
+            Button("Browse nearby") {
+                scope = .sessions
+            }
+            .font(.body)
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if showPlayers && !matchedPlayers.isEmpty {
+                sectionLabel(scope == .coaches ? "COACHES" : "BEST MATCHES")
+                    .padding(.top, 26)
+                    .padding(.bottom, 2)
+                ForEach(matchedPlayers) { l in
+                    resultRow(
+                        avatarInitial: String(l.ownerName.prefix(1)),
+                        title: l.ownerName,
+                        meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
+                        meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
+                        price: l.priceCents
+                    ) { onListing(l) }
+                    if l.id != matchedPlayers.last?.id { resultDivider }
+                }
+            }
+            if showSessions && !matchedListings.isEmpty {
+                sectionLabel("OPEN SESSIONS")
+                    .padding(.top, 26)
+                    .padding(.bottom, 2)
+                ForEach(matchedListings) { l in
+                    resultRow(
+                        avatarInitial: String(l.ownerName.prefix(1)),
+                        title: l.description ?? "\(l.type.label) with \(l.ownerName)",
+                        meta1: "\(l.windowStart.formatted(.dateTime.weekday(.wide).hour().minute())) · \(l.courtName ?? "Flexible area")",
+                        meta2: levelLine(l),
+                        price: l.priceCents
+                    ) { onListing(l) }
+                    if l.id != matchedListings.last?.id { resultDivider }
+                }
+            }
+            if showCourts && !matchedCourts.isEmpty {
+                sectionLabel("COURTS NEARBY")
+                    .padding(.top, 26)
+                    .padding(.bottom, 2)
+                ForEach(matchedCourts) { c in
+                    courtRow(c)
+                    if c.id != matchedCourts.last?.id { resultDivider }
+                }
+            }
+        }
+    }
+
+    private func levelLine(_ l: MapListing) -> String {
+        var parts: [String] = []
+        if let lo = l.levelMin, let hi = l.levelMax { parts.append("NTRP \(lo.asNtrp)–\(hi.asNtrp)") }
+        parts.append(l.priceCents == nil ? "Free" : l.type.label)
+        return parts.joined(separator: " · ")
+    }
+
+    private func resultRow(avatarInitial: String, title: String, meta1: String,
+                           meta2: String?, price: Int?,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Circle()
+                    .fill(Theme.accent.opacity(0.15))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Text(avatarInitial)
+                            .font(.headline)
+                            .foregroundStyle(Theme.accent)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(meta1)
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .lineLimit(1)
+                    if let meta2 {
+                        Text(meta2)
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.secondaryLabel))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                if let price {
+                    Text(price.asPrice)
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                } else {
+                    Text("Free")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(.secondaryLabel))
+                }
+                chevron
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func courtRow(_ c: Court) -> some View {
+        Button { onCourt(c) } label: {
+            HStack(spacing: 14) {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color(.systemIndigo).opacity(0.15))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Image(systemName: "sportscourt.fill")
+                            .foregroundStyle(Color(.systemIndigo))
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(c.address ?? "Court")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .lineLimit(1)
+                    if c.activeListingCount > 0 {
+                        Text("\(c.activeListingCount) open session\(c.activeListingCount == 1 ? "" : "s")")
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.secondaryLabel))
+                    }
+                }
+                Spacer()
+                chevron
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var noResults: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "circle.dashed")
+                .font(.system(size: 48, weight: .light))
+                .foregroundStyle(Color(.tertiaryLabel))
+                .padding(.bottom, 10)
+            Text("Nothing exact nearby yet")
+                .font(.title3.weight(.semibold))
+            Text("Try expanding your radius, changing the time, or post what you need so nearby players and coaches can respond.")
+                .font(.subheadline)
+                .foregroundStyle(Color(.secondaryLabel))
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.bottom, 16)
+            Button {
+                onPostRequest()
+            } label: {
+                Text("Post an open request")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
+            Button("Adjust search") {
+                query = ""
+                scope = nil
+                focused = true
+            }
+            .font(.body)
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(.secondaryLabel))
+            .kerning(0.5)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(.tertiaryLabel))
+    }
+
+    private var divider: some View {
+        Divider().padding(.leading, 44)
+    }
+
+    private var resultDivider: some View {
+        Divider().padding(.leading, 58)
     }
 }
