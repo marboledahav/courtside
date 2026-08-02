@@ -42,7 +42,11 @@ struct ExploreMapLayer: View {
                 }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(
+            elevation: .realistic,
+            pointsOfInterest: .including([.park, .beach, .marina, .stadium]),
+            showsTraffic: false
+        ))
         .onMapCameraChange(frequency: .onEnd) { ctx in
             mapCenter = ctx.camera.centerCoordinate
             region = ctx.region
