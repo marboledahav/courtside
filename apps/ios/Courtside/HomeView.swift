@@ -338,7 +338,7 @@ struct FloatingPane<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: h, alignment: .top)
                 .background(
-                    .regularMaterial,
+                    Color(.systemBackground),
                     in: UnevenRoundedRectangle(
                         topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
                 )
