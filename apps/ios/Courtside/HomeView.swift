@@ -700,7 +700,7 @@ struct SearchCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .padding(.horizontal, 24)
-                    .padding(.top, 1)
+                    .padding(.top, -7)
             }
 
             searchField
@@ -756,10 +756,11 @@ struct SearchCard: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color(.label))
                     .frame(width: 54, height: 54)
                     .glass(in: Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Close search")
         }
     }
@@ -811,7 +812,8 @@ struct SearchCard: View {
             browseRow(icon: "person.2", title: "Search players") { scope = .players }
             browseRow(icon: "graduationcap", title: "Get Coaching") { scope = .coaches }
             browseRow(icon: "mappin.and.ellipse", title: "Find a Venue") { scope = .courts }
-            browseRow(icon: "wand.and.stars", title: "Let us match you") { focused = true }
+            browseRow(icon: "point.topleft.down.curvedto.point.bottomright.up",
+                      title: "Let us match you") { focused = true }
         }
     }
 
@@ -839,13 +841,7 @@ struct SearchCard: View {
     /// "No suggestions" — and the always-present post pill.
     private var suggestionsBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if listings.isEmpty {
-                Text("No suggestions")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color(.tertiaryLabel))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 30)
-            } else {
+            if !listings.isEmpty {
                 sectionLabel("SUGGESTED")
                     .padding(.bottom, 2)
                 ForEach(listings.prefix(3)) { l in
