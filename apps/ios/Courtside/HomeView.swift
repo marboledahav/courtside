@@ -225,8 +225,7 @@ struct HomeView: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
-            FloatingPane(detent: $paneDetent, tall: true, showsGrabber: true,
-                         onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, tall: true, onOverDrag: setBarHidden) {
                 SearchCard(
                     courts: courts,
                     listings: listings,
@@ -238,7 +237,6 @@ struct HomeView: View {
             }
         }
         .tint(Theme.accent)
-        .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     private var topControls: some View {
@@ -345,7 +343,8 @@ struct FloatingPane<Content: View>: View {
             let heights: [Detent: CGFloat] = [
                 .peek: 224,
                 .mid: geo.size.height * 0.46,
-                .full: geo.size.height - (tall ? 8 : 64),
+                // tall: to the top of the page, status bar excluded
+                .full: geo.size.height - (tall ? 2 : 64),
             ]
             let peekH = heights[.peek] ?? 224
             let fullH = heights[.full] ?? 600
@@ -354,7 +353,7 @@ struct FloatingPane<Content: View>: View {
             let raw = target - drag
             // Rubber-band below the floor instead of shrinking further.
             let h = raw >= peekH
-                ? min(raw, geo.size.height - 56)
+                ? min(raw, geo.size.height - (tall ? 2 : 56))
                 : peekH - (peekH - raw) * 0.35
             // Native-sheet side gaps at rest that dissolve to full width
             // as the card is pulled toward full height.
@@ -648,9 +647,9 @@ struct SearchCard: View {
 
     private static let placeholders = [
         "4.0 player near Santa Monica tonight",
-        "tennis coach for beginner",
-        "public courts in Venice",
-        "hitting partner tomorrow morning",
+        "Tennis coach for beginner",
+        "Public courts in Venice",
+        "Hitting partner tomorrow morning",
     ]
 
     // MARK: matching
@@ -695,8 +694,8 @@ struct SearchCard: View {
                 .padding(.top, 5)
 
             if !showingResults {
-                Text("Search nearby players, coaches, courts, and open sessions—or simply describe when, where, and how you want to play.")
-                    .font(.body)
+                Text("Search a player or coach, or describe your ideal session")
+                    .font(.body.weight(.medium))
                     .foregroundStyle(Color(.secondaryLabel))
                     .lineSpacing(3)
                     .padding(.horizontal, 24)
@@ -718,14 +717,14 @@ struct SearchCard: View {
                         }
                     } else {
                         browseBy
-                            .padding(.top, 32)
-                        emptyState
-                            .padding(.top, 44)
+                            .padding(.top, 24)
+                        suggestionsBlock
+                            .padding(.top, 26)
                     }
                 }
                 .padding(.horizontal, 24)
             }
-            .contentMargins(.bottom, 40, for: .scrollContent)
+            .contentMargins(.bottom, 96, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
@@ -745,7 +744,7 @@ struct SearchCard: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            Text("Find your next session")
+            Text("Find a session")
                 .font(.largeTitle.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -766,9 +765,6 @@ struct SearchCard: View {
 
     private var searchField: some View {
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 19))
-                .foregroundStyle(Color(.secondaryLabel))
             ZStack(alignment: .leading) {
                 if query.isEmpty {
                     Group {
@@ -782,7 +778,7 @@ struct SearchCard: View {
                                     removal: .offset(y: -5).combined(with: .opacity)))
                         }
                     }
-                    .font(.system(size: 17))
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Color(.placeholderText))
                     .lineLimit(1)
                     .allowsHitTesting(false)
@@ -811,80 +807,67 @@ struct SearchCard: View {
 
     private var browseBy: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionLabel("BROWSE BY")
-                .padding(.bottom, 4)
-            browseRow(icon: "person.2", title: "Players",
-                      subtitle: "Match by sport, level, distance, and availability") { scope = .players }
-            divider
-            browseRow(icon: "graduationcap", title: "Coaches",
-                      subtitle: "Browse lessons, paid sessions, and training") { scope = .coaches }
-            divider
-            browseRow(icon: "mappin.and.ellipse", title: "Courts & venues",
-                      subtitle: "Find nearby places to play") { scope = .courts }
-            divider
-            browseRow(icon: "clock", title: "Open sessions",
-                      subtitle: "See games, practices, and listings happening soon") { scope = .sessions }
+            browseRow(icon: "person.2", title: "Search players") { scope = .players }
+            browseRow(icon: "graduationcap", title: "Get Coaching") { scope = .coaches }
+            browseRow(icon: "mappin.and.ellipse", title: "Find a Venue") { scope = .courts }
+            browseRow(icon: "sparkles", title: "Let us match you") { focused = true }
         }
     }
 
-    private func browseRow(icon: String, title: String, subtitle: String,
+    private func browseRow(icon: String, title: String,
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: icon)
                     .font(.system(size: 21))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.blue)
                     .frame(width: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
-                        .multilineTextAlignment(.leading)
-                }
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
                 Spacer()
                 chevron
             }
-            .padding(.vertical, 13)
-            .frame(minHeight: 70)
+            .padding(.vertical, 14)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "sparkle.magnifyingglass")
-                .font(.system(size: 50, weight: .light))
-                .foregroundStyle(Color(.tertiaryLabel))
-                .padding(.bottom, 10)
-            Text("Start with whatever you know")
-                .font(.title3.weight(.semibold))
-            Text("A sport, level, time, or place is enough. We'll surface the best nearby players, coaches, courts, and sessions.")
-                .font(.subheadline)
-                .foregroundStyle(Color(.secondaryLabel))
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.bottom, 16)
-            Button {
-                focused = true
-            } label: {
-                Label("Describe your ideal session", systemImage: "sparkles")
-                    .font(.body.weight(.semibold))
+    /// Below the browse rows: nearby activity if any, else a quiet
+    /// "No suggestions" — and the always-present post pill.
+    private var suggestionsBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if listings.isEmpty {
+                Text("No suggestions")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color(.tertiaryLabel))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 36)
+                    .padding(.vertical, 30)
+            } else {
+                sectionLabel("SUGGESTED")
+                    .padding(.bottom, 2)
+                ForEach(listings.prefix(3)) { l in
+                    resultRow(
+                        avatarInitial: String(l.ownerName.prefix(1)),
+                        title: l.ownerName,
+                        meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
+                        meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
+                        price: l.priceCents
+                    ) { onListing(l) }
+                }
+                Spacer().frame(height: 14)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
-            Button("Browse nearby") {
-                scope = .sessions
+            Button(action: onPostRequest) {
+                Text("Post your availability")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(.blue, in: Capsule())
             }
-            .font(.body)
-            .padding(.top, 6)
         }
-        .frame(maxWidth: .infinity)
     }
 
     private var results: some View {
@@ -1065,10 +1048,6 @@ struct SearchCard: View {
         Image(systemName: "chevron.right")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Color(.tertiaryLabel))
-    }
-
-    private var divider: some View {
-        Divider().padding(.leading, 44)
     }
 
     private var resultDivider: some View {
