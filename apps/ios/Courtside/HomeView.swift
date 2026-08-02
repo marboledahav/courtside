@@ -46,6 +46,9 @@ struct HomeView: View {
 
     @State private var selectedCourt: Court?
     @State private var selectedListing: MapListing?
+    /// ONE card height shared by every tab's pane — tab switches keep the
+    /// height and then animate it toward the new tab's target.
+    @State private var paneDetent: PaneDetent = .mid
     /// Where closing the Create card returns to.
     @State private var lastCardTab: AppTab = .explore
     @State private var showProfile = false
@@ -84,6 +87,19 @@ struct HomeView: View {
         .onChange(of: tab) { _, new in
             if new == .explore || new == .myHits {
                 lastCardTab = new
+            }
+            // Defer one runloop so the new tab's card mounts at the current
+            // height first, THEN visibly moves to its target.
+            let target: PaneDetent? = switch new {
+            case .search, .create: .full
+            case .explore, .myHits: paneDetent == .full ? .mid : nil
+            }
+            if let target, target != paneDetent {
+                DispatchQueue.main.async {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        paneDetent = target
+                    }
+                }
             }
         }
         .task { await load() }
@@ -124,7 +140,7 @@ struct HomeView: View {
 
             topControls
 
-            FloatingPane(onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
                 DashboardContent(
                     profile: app.profile,
                     hits: hits,
@@ -154,7 +170,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(forceFull: true, onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
                 CreateListingView(
                     courts: courts,
                     prefillCourt: createPrefillCourt,
@@ -183,7 +199,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
                 MyHitsContent(embedded: true)
             }
         }
@@ -205,7 +221,7 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(forceFull: true, tall: true, onOverDrag: setBarHidden) {
+            FloatingPane(detent: $paneDetent, tall: true, onOverDrag: setBarHidden) {
                 SearchCard(
                     courts: courts,
                     listings: listings,
@@ -296,15 +312,21 @@ extension EnvironmentValues {
 /// screen edges, continuous corners, no grabber. Below its floor it
 /// rubber-bands and reports over-drag so the shell can slide the system
 /// tab bar away with the gesture (the Flighty choreography).
+/// Shared across every tab's pane so the card keeps ONE height as tabs
+/// switch — the new tab's card mounts at the height you left, then
+/// animates to its target. No crossfade between different-sized cards.
+enum PaneDetent: CaseIterable {
+    case peek, mid, full
+}
+
 struct FloatingPane<Content: View>: View {
-    var forceFull = false
+    @Binding var detent: PaneDetent
     /// Tall cards (search) rise nearly to the top of the safe area.
     var tall = false
     var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
-    private enum Detent: CaseIterable { case peek, mid, full }
-    @State private var detent: Detent = .mid
+    private typealias Detent = PaneDetent
     @State private var drag: CGFloat = 0
     @State private var overDragging = false
 
@@ -373,13 +395,8 @@ struct FloatingPane<Content: View>: View {
                         }
                 )
                 .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
+                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: tall)
                 .animation(.interactiveSpring(response: 0.15, dampingFraction: 0.9), value: drag)
-                .onChange(of: forceFull) { _, full in
-                    if full { detent = .full }
-                }
-                .onAppear {
-                    if forceFull { detent = .full }
-                }
         }
         .ignoresSafeArea(edges: .bottom)
     }
