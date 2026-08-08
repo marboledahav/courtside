@@ -3,6 +3,26 @@
 The site is `apps/web` inside this monorepo. Vercel needs to be told
 that — everything else is autodetected.
 
+## Current state (Aug 2026)
+
+- Vercel project: **droma-real** (`marboleda-3500s-projects`), connected
+  to this repo. Pushes to `main` do trigger production deployments.
+- Live at <https://droma-real.vercel.app>.
+- **`droma.app` is not pointed at this project.** It 307s to
+  `www.droma.app`, which is served by a different, older Vercel project
+  (page title just "Droma", cached for weeks). To put the new site on
+  the real domain, move the `droma.app` and `www.droma.app` domains onto
+  the `droma-real` project — see "Custom domain" below.
+- Deployments can come back **blocked** ("Deployment was blocked" as the
+  GitHub commit status). That is an account-level stop, not a build
+  failure — open the deployment URL from the commit status and resolve
+  it there (usual causes: plan limits, a spend cap, or deployment
+  protection). Check the last push's state with:
+
+  ```bash
+  gh api repos/marboledagit/courtside/commits/main/status --jq '.statuses[] | {state, description, target_url}'
+  ```
+
 ## First deploy (dashboard — easiest)
 
 1. Go to <https://vercel.com/new> and import `marboledagit/courtside`.
