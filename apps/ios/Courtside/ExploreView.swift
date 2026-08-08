@@ -19,6 +19,10 @@ struct ExploreMapLayer: View {
     /// and re-seeds its own camera from it whenever its tab appears.
     @Binding var region: MKCoordinateRegion
     @Binding var mapCenter: CLLocationCoordinate2D
+    /// Bump to programmatically re-seed the camera from `region`
+    /// (e.g. centering a marker from the dashboard) — onAppear alone
+    /// only covers tab switches.
+    var seedTick = 0
     let onSelectCourt: (Court) -> Void
     let onSelectListing: (MapListing) -> Void
 
@@ -53,6 +57,11 @@ struct ExploreMapLayer: View {
         }
         .onAppear {
             camera = .region(region)
+        }
+        .onChange(of: seedTick) {
+            withAnimation(.easeInOut(duration: 0.5)) {
+                camera = .region(region)
+            }
         }
     }
 }
@@ -91,8 +100,9 @@ struct ListingMarker: View {
                 .frame(width: 34, height: 34)
                 .background(Theme.tint(for: listing.type), in: Circle())
                 .shadow(radius: 2, y: 1)
-            if let price = listing.priceCents {
-                Text(price.asPrice)
+            // Paid types without a price are quote-mode, never free.
+            if listing.priceCents != nil || listing.type != .freeHit {
+                Text(priceLabel(type: listing.type, priceCents: listing.priceCents))
                     .font(.caption2.bold())
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(.regularMaterial, in: Capsule())
@@ -262,6 +272,10 @@ struct ListingDetailSheet: View {
                         Spacer()
                         if let p = listing.priceCents {
                             Text(p.asPrice).font(.title2.bold())
+                        } else if listing.type != .freeHit {
+                            Text("Quote")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.secondary)
                         }
                     }
                     if let d = listing.description {
