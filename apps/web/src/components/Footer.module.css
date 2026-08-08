@@ -1,0 +1,132 @@
+.footer {
+  border-top: 1px solid var(--hairline);
+  padding: clamp(48px, 8vh, 88px) 0 32px;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr);
+  gap: clamp(32px, 5vw, 80px);
+}
+
+.brandCol {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: start;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.word {
+  height: 30px;
+  width: auto;
+}
+
+.tag {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 6px 12px;
+  margin-top: 8px;
+}
+
+.launchDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.colTitle {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 14px;
+}
+
+.colList {
+  display: grid;
+  gap: 10px;
+}
+
+.link {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  transition: color 0.2s var(--ease-out);
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--ink-faint);
+  cursor: default;
+}
+
+.soon em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: clamp(40px, 6vh, 64px);
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.legalNote i {
+  font-style: italic;
+}
+
+@media (max-width: 880px) {
+  .inner {
+    grid-template-columns: 1fr;
+  }
+
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+}

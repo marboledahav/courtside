@@ -76,14 +76,20 @@ struct CourtMarker: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
-                .background(Color(.systemIndigo), in: RoundedRectangle(cornerRadius: 10))
-                .shadow(radius: 2, y: 1)
+                .background(Theme.forest, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(.white.opacity(0.25), lineWidth: 1)
+                )
+                .shadow(color: Theme.forestDeep.opacity(0.35), radius: 3, y: 1)
+            // Live activity here reads in signal green.
             if court.activeListingCount > 0 {
                 Text("\(court.activeListingCount)")
                     .font(.caption2.bold())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.forestDeep)
                     .frame(width: 18, height: 18)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.signal, in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
                     .offset(x: 7, y: -7)
             }
         }
@@ -96,10 +102,11 @@ struct ListingMarker: View {
         VStack(spacing: 2) {
             Image(systemName: listing.type.icon)
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(listing.type == .freeHit ? Theme.forestDeep : .white)
                 .frame(width: 34, height: 34)
                 .background(Theme.tint(for: listing.type), in: Circle())
-                .shadow(radius: 2, y: 1)
+                .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.5))
+                .shadow(color: Theme.forestDeep.opacity(0.3), radius: 3, y: 1)
             // Paid types without a price are quote-mode, never free.
             if listing.priceCents != nil || listing.type != .freeHit {
                 Text(priceLabel(type: listing.type, priceCents: listing.priceCents))

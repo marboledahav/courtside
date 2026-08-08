@@ -225,7 +225,7 @@ struct RequestRow: View {
             HStack {
                 Image(systemName: request.isIncoming
                       ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
-                    .foregroundStyle(request.isIncoming ? Theme.accent : .blue)
+                    .foregroundStyle(request.isIncoming ? Theme.accent : Theme.forest)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(request.otherName).font(.subheadline.weight(.semibold))
                     HStack(spacing: 6) {

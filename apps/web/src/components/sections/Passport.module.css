@@ -1,0 +1,196 @@
+.section {
+  padding: clamp(96px, 14vh, 170px) 0;
+  overflow: clip;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: center;
+}
+
+.copy {
+  display: grid;
+  gap: 18px;
+  max-width: 520px;
+}
+
+.heading {
+  color: var(--white);
+}
+
+.lede {
+  color: var(--white-70);
+}
+
+.note {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--green);
+}
+
+.stage {
+  perspective: 1100px;
+  display: flex;
+  justify-content: center;
+}
+
+.card {
+  position: relative;
+  width: min(560px, 100%);
+  aspect-ratio: 8 / 5;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #12352a 0%, #0b241a 55%, #081c14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 40px 80px rgba(4, 12, 8, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: clamp(20px, 3.6vw, 32px);
+  display: flex;
+  flex-direction: column;
+  transform-style: preserve-3d;
+  will-change: transform;
+  overflow: hidden;
+}
+
+.cardSheen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
+    rgba(34, 197, 94, 0.14),
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.cardMotif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cardBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardMark {
+  width: 26px;
+  height: 26px;
+  color: var(--white);
+}
+
+.cardBrandText {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--white-70);
+}
+
+.cardSeason {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--white-45);
+  border: 1px solid var(--hairline-dark);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.statGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  padding-bottom: clamp(14px, 2vw, 22px);
+}
+
+.stat {
+  display: grid;
+  gap: 6px;
+}
+
+.statValue {
+  font-size: clamp(34px, 4.6vw, 56px);
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--white);
+}
+
+.statValue > span[data-count] {
+  display: inline;
+}
+
+.statLabel {
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--white-45);
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 14px;
+}
+
+.cardMember,
+.cardHome {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--white-45);
+  white-space: nowrap;
+}
+
+.cardTicks {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cardTicks i {
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.cardTicks i:nth-child(5n) {
+  background: rgba(34, 197, 94, 0.75);
+}
+
+@media (max-width: 960px) {
+  .inner {
+    grid-template-columns: 1fr;
+  }
+
+  .stage {
+    justify-content: flex-start;
+  }
+
+  .statValue {
+    font-size: clamp(30px, 8.4vw, 48px);
+  }
+
+  .cardMember {
+    display: none;
+  }
+}

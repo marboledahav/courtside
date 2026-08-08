@@ -1,7 +1,10 @@
 import SwiftUI
 
+// The Xcode target, bundle id and source folder are still named
+// Courtside — renaming those is a provisioning-profile migration, not
+// a branding change. Everything the user sees says droma.
 @main
-struct CourtsideApp: App {
+struct DromaApp: App {
     @State private var appState = AppState()
 
     var body: some Scene {

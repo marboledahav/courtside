@@ -13,17 +13,24 @@ struct AuthView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 6) {
-                        Image(systemName: "tennisball.fill")
-                            .font(.system(size: 44))
-                            .foregroundStyle(Theme.accent)
-                        Text("Courtside")
-                            .font(.largeTitle.bold())
-                        Text("Find a hit. Book a lesson. Play more tennis.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 14) {
+                        DromaMark(tint: .white)
+                            .frame(width: 62, height: 62)
+                            .padding(20)
+                            .background(Theme.forestGradient,
+                                        in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                            .shadow(color: Theme.forest.opacity(0.28), radius: 14, y: 6)
+                        VStack(spacing: 4) {
+                            Text("droma")
+                                .font(.system(size: 34, weight: .medium, design: .rounded))
+                                .kerning(-0.5)
+                            Text("Find your next session.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                     .listRowBackground(Color.clear)
                 }
 
@@ -61,7 +68,7 @@ struct AuthView: View {
                     }
                     .font(.footnote)
                 } footer: {
-                    Text("Sign in with Apple arrives with the TestFlight build.")
+                    Text("One account for playing, booking, and offering sessions. Sign in with Apple arrives with the TestFlight build.")
                 }
 
                 #if DEBUG

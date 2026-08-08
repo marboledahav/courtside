@@ -1,0 +1,45 @@
+.host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 72% 16%, #143a2a 0%, #0e2a1f 42%, #081c14 100%);
+}
+
+.host canvas {
+  display: block;
+}
+
+/* When WebGL is off, the fixed forest backdrop must not sit behind
+   white sections' edges during overscroll — hide the host entirely. */
+:global(html[data-webgl="no"]) .host {
+  position: absolute;
+  height: 100lvh;
+}
+
+.labelWrapper {
+  pointer-events: none !important;
+}
+
+.label {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--white-70);
+  background: rgba(8, 28, 20, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 7px 13px;
+  border-radius: 999px;
+  transition: none;
+}
+
+.labelGreen {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.45);
+}

@@ -1,0 +1,150 @@
+.section {
+  padding: clamp(80px, 12vh, 150px) 0;
+}
+
+.header {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  margin-bottom: clamp(40px, 6vh, 72px);
+}
+
+.system {
+  display: grid;
+  gap: 8px;
+}
+
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.block {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.blockLabel {
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 650;
+  letter-spacing: var(--track-snug);
+}
+
+.blockCopy {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  max-width: 320px;
+}
+
+.blockDetail {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: var(--white);
+  box-shadow: var(--shadow-soft);
+}
+
+.blockDetail i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.diagram {
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+}
+
+.route {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.nodeSolid {
+  fill: var(--forest);
+}
+
+.nodeRing {
+  fill: var(--white);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.nodeCore {
+  fill: var(--ink);
+}
+
+.nodeMini {
+  fill: var(--white);
+  stroke: var(--ink-faint);
+  stroke-width: 1.5;
+}
+
+.nodeGreen {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 6;
+}
+
+.nodeLabel {
+  font-size: 15px;
+  font-weight: 550;
+  fill: var(--ink-soft);
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 880px) {
+  .blocks {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .block {
+    padding: 28px 0 28px 32px;
+    border-left: 2px solid var(--hairline);
+  }
+
+  .block::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 36px;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--white);
+    border: 2px solid var(--green);
+  }
+
+  .block:first-child {
+    padding-top: 4px;
+  }
+
+  .block:first-child::before {
+    top: 12px;
+  }
+
+  .diagram {
+    margin-top: 24px;
+  }
+
+  .nodeLabel {
+    font-size: 20px;
+  }
+}

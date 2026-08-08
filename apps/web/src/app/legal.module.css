@@ -1,0 +1,59 @@
+.page {
+  min-height: 100svh;
+  background: var(--white);
+  padding: clamp(48px, 10vh, 120px) var(--page-pad);
+}
+
+.inner {
+  max-width: 640px;
+  margin-inline: auto;
+  display: grid;
+  gap: 18px;
+}
+
+.back {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-soft);
+  justify-self: start;
+  transition: color 0.2s var(--ease-out);
+}
+
+.back:hover {
+  color: var(--ink);
+}
+
+.title {
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 620;
+  letter-spacing: var(--track-tight);
+}
+
+.updated {
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.block {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.block h2 {
+  font-size: 18px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+
+.block p {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.block a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -22,14 +22,8 @@ struct ConnectionsView: View {
                     ForEach(connections) { c in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Circle()
-                                    .fill(Theme.accent.opacity(0.15))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Text(String(c.displayName.prefix(1)))
-                                            .font(.headline)
-                                            .foregroundStyle(Theme.accent)
-                                    )
+                                InitialAvatar(name: c.displayName, size: 40,
+                                              expertise: c.sessionTypes.contains(.lesson))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(c.displayName).font(.subheadline.weight(.semibold))
                                     Text("\(c.completedSessions) session\(c.completedSessions == 1 ? "" : "s") · last \(c.lastSessionAt, format: .dateTime.month().day())")

@@ -1,0 +1,176 @@
+.hero {
+  height: 210vh;
+  color: var(--white);
+}
+
+.sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 560px;
+  display: flex;
+  align-items: center;
+  overflow: clip;
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.copy {
+  max-width: 600px;
+  padding-top: var(--nav-h);
+}
+
+.launchNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--white-70);
+  border: 1px solid var(--hairline-dark);
+  border-radius: 999px;
+  padding: 8px 16px;
+  margin-bottom: 28px;
+}
+
+.launchDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--green);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.9);
+}
+
+.heading {
+  color: var(--white);
+}
+
+.lede {
+  color: var(--white-70);
+  max-width: 480px;
+  margin-top: 24px;
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.fallbackMark {
+  display: none;
+  position: absolute;
+  right: 6vw;
+  top: 50%;
+  width: min(38vw, 480px);
+  transform: translateY(-52%);
+  color: var(--white);
+  opacity: 0.95;
+}
+
+:global(html[data-webgl="no"]) .fallbackMark {
+  display: block;
+}
+
+@media (max-width: 880px) {
+  :global(html[data-webgl="no"]) .fallbackMark {
+    right: 50%;
+    top: 24%;
+    width: 52vw;
+    transform: translate(50%, 0);
+    opacity: 0.4;
+  }
+}
+
+.scrollCue {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--white-45);
+}
+
+.scrollCueLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.scrollCueTrack {
+  width: 1px;
+  height: 44px;
+  background: var(--hairline-dark);
+  position: relative;
+  overflow: hidden;
+}
+
+.scrollCueDot {
+  position: absolute;
+  left: -1.5px;
+  top: 0;
+  width: 4px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--green);
+  animation: cueFall 2.2s var(--ease-inout) infinite;
+}
+
+@keyframes cueFall {
+  0% {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrollCueDot {
+    animation: none;
+    top: 16px;
+  }
+}
+
+@media (max-width: 880px) {
+  .hero {
+    height: 180vh;
+  }
+
+  .copy {
+    max-width: 100%;
+    padding-top: calc(var(--nav-h) + 16px);
+  }
+}
+
+@media (max-height: 640px) {
+  .scrollCue {
+    display: none;
+  }
+}
+
+:global(html[data-webgl="no"]) .hero {
+  height: auto;
+}
+
+:global(html[data-webgl="no"]) .sticky {
+  position: relative;
+}

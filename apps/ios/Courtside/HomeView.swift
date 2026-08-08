@@ -103,7 +103,7 @@ struct HomeView: View {
                 searchTab
             }
         }
-        .tint(.blue) // selected tab is blue; content re-tints to the app accent
+        .tint(Theme.accent) // selected tab carries the brand green
         .onChange(of: tab) { _, new in
             if new == .explore || new == .myHits {
                 lastCardTab = new
@@ -764,6 +764,11 @@ struct DashboardContent: View {
 
     @Environment(\.panelExpanded) private var panelExpanded
 
+    /// Collapsing the pane must also rewind the list. Without this the
+    /// scroll offset survives the height change and the greeting plus
+    /// its status line stay stranded above the card's visible area.
+    @State private var scrollPosition = ScrollPosition(edge: .top)
+
     // MARK: derived state
 
     private var firstName: String {
@@ -918,7 +923,15 @@ struct DashboardContent: View {
         }
         .contentMargins(.bottom, 96, for: .scrollContent)
         .scrollIndicators(.hidden)
+        .scrollPosition($scrollPosition)
         .scrollDisabled(!panelExpanded)
+        .onChange(of: panelExpanded) { _, expanded in
+            if !expanded {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
+                    scrollPosition.scrollTo(edge: .top)
+                }
+            }
+        }
     }
 
     private var passportSection: some View {
@@ -1089,14 +1102,7 @@ struct DashboardContent: View {
     private func nearbyRow(_ l: MapListing) -> some View {
         Button { onSelectNearby(l) } label: {
             HStack(spacing: 12) {
-                Circle()
-                    .fill(Theme.accent.opacity(0.14))
-                    .frame(width: 44, height: 44)
-                    .overlay(
-                        Text(String(l.ownerName.prefix(1)))
-                            .font(.headline)
-                            .foregroundStyle(Theme.accent)
-                    )
+                InitialAvatar(name: l.ownerName, expertise: l.type == .lesson)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(l.ownerName) · \(l.type == .lesson ? "Coach" : (l.ownerNtrp?.asNtrp ?? "—"))")
                         .font(.body.weight(.semibold))
@@ -1221,14 +1227,7 @@ struct DashboardContent: View {
                 HStack(spacing: 12) {
                     Button(action: onOpenConnections) {
                         HStack(spacing: 12) {
-                            Circle()
-                                .fill(Theme.accent.opacity(0.14))
-                                .frame(width: 44, height: 44)
-                                .overlay(
-                                    Text(String(c.displayName.prefix(1)))
-                                        .font(.headline)
-                                        .foregroundStyle(Theme.accent)
-                                )
+                            InitialAvatar(name: c.displayName, expertise: coachLike)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(c.displayName.split(separator: " ").first.map(String.init) ?? c.displayName) · \(c.sessionTypes.contains(.lesson) ? "Coach" : (c.ntrp?.asNtrp ?? "—"))")
                                     .font(.body.weight(.semibold))
@@ -1356,7 +1355,7 @@ struct ListingPreviewCard: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.forest, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .padding(.top, 18)
 
@@ -1679,7 +1678,7 @@ struct SearchCard: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(.blue, in: Capsule())
+                .background(Theme.forest, in: Capsule())
         }
     }
 
@@ -1741,14 +1740,7 @@ struct SearchCard: View {
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Circle()
-                    .fill(Theme.accent.opacity(0.15))
-                    .frame(width: 44, height: 44)
-                    .overlay(
-                        Text(avatarInitial)
-                            .font(.headline)
-                            .foregroundStyle(Theme.accent)
-                    )
+                InitialAvatar(name: avatarInitial, expertise: type == .lesson)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.semibold))
@@ -1786,12 +1778,12 @@ struct SearchCard: View {
     private func courtRow(_ c: Court) -> some View {
         Button { onCourt(c) } label: {
             HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(.systemIndigo).opacity(0.15))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.forest.opacity(0.10))
                     .frame(width: 44, height: 44)
                     .overlay(
                         Image(systemName: "sportscourt.fill")
-                            .foregroundStyle(Color(.systemIndigo))
+                            .foregroundStyle(Theme.forest)
                     )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.name)

@@ -35,7 +35,7 @@ targets:
     info:
       path: Courtside/Info.plist
       properties:
-        CFBundleDisplayName: Courtside
+        CFBundleDisplayName: droma
         UILaunchScreen: {}
         # Cloud Supabase, injected from the Release xcconfig (empty in
         # Debug, where Config.swift hardcodes localhost).

@@ -204,7 +204,7 @@ struct CreateComposerView: View {
     }
 
     private func sectionColor(_ section: CreateSection) -> Color {
-        section == .players ? .blue : Color(.label)
+        section == .players ? Theme.accent : Color(.label)
     }
 
     /// The icon column: large, vertically centered left of the content.
@@ -299,7 +299,7 @@ struct CreateComposerView: View {
                     VStack(spacing: 6) {
                         Image(systemName: "clock")
                             .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Theme.accent)
                         Text(draft.allDay
                              ? "All day"
                              : "\(draft.earliest.formatted(date: .omitted, time: .shortened))–\(draft.latest.formatted(date: .omitted, time: .shortened))")
@@ -468,7 +468,7 @@ struct CreateComposerView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(.blue, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Theme.forest, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .disabled(phase == .publishing)
         }

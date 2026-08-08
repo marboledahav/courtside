@@ -1,0 +1,79 @@
+.network {
+  height: 300vh;
+  color: var(--white);
+}
+
+.sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 560px;
+  display: flex;
+  align-items: flex-end;
+  overflow: clip;
+}
+
+.inner {
+  position: relative;
+  width: 100%;
+  padding-bottom: clamp(48px, 9vh, 96px);
+}
+
+.copy {
+  max-width: 640px;
+  display: grid;
+  gap: 20px;
+}
+
+.heading {
+  color: var(--white);
+}
+
+.lede {
+  color: var(--white-70);
+}
+
+/* --- static fallback --- */
+
+.fallbackField {
+  display: none;
+}
+
+:global(html[data-webgl="no"]) .fallbackField {
+  display: block;
+  position: absolute;
+  inset: -70vh 0 auto 0;
+  height: 60vh;
+  pointer-events: none;
+}
+
+.fallbackNode {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--white-70);
+  border: 1px solid var(--hairline-dark);
+  background: rgba(8, 28, 20, 0.6);
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.fallbackNodeGreen {
+  color: #7ce8a5;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+@media (max-width: 880px) {
+  .network {
+    height: 240vh;
+  }
+}
+
+:global(html[data-webgl="no"]) .network {
+  height: auto;
+}
+
+:global(html[data-webgl="no"]) .sticky {
+  position: relative;
+}

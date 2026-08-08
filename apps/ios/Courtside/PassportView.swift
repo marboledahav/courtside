@@ -6,11 +6,9 @@ import MapKit
 // premium module — the ONE rich visual on the white dashboard.
 // Compact dark card under the Explore header that zooms into a
 // full-screen record page with a shareable rendered image.
-// "Playzen" is the working product name — one constant, so the
-// rename before TestFlight is a one-line change.
 // ============================================================
 
-private let passportBrand = "Playzen"
+private let passportBrand = "Droma"
 
 // MARK: - Stats
 
@@ -84,17 +82,14 @@ struct PassportStats {
 
 // MARK: - Palette
 
-/// Deep court green, near-black — deliberately outside the white
+/// The Droma forest environment — deliberately outside the white
 /// dashboard language so the card reads as a credential.
 private enum Ink {
-    static let top = Color(red: 0.058, green: 0.140, blue: 0.104)
-    static let bottom = Color(red: 0.014, green: 0.051, blue: 0.038)
-    static let glow = Color(red: 0.31, green: 0.80, blue: 0.51)
+    static let top = Theme.forest
+    static let bottom = Theme.forestDeep
+    static let glow = Theme.signal
 
-    static var gradient: LinearGradient {
-        LinearGradient(colors: [top, bottom],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
+    static var gradient: LinearGradient { Theme.forestGradient }
 }
 
 // MARK: - Dashboard section (card + full-page presentation)
@@ -245,16 +240,10 @@ struct PassportCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Wordless passport-seal detail: concentric rings and a dot.
+    /// The course mark as the passport seal.
     private var seal: some View {
-        ZStack {
-            Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
-                .frame(width: 20, height: 20)
-            Circle().strokeBorder(.white.opacity(0.2), lineWidth: 1)
-                .frame(width: 13, height: 13)
-            Circle().fill(Ink.glow.opacity(0.9))
-                .frame(width: 4, height: 4)
-        }
+        DromaMark(tint: .white.opacity(0.85))
+            .frame(width: 24, height: 24)
     }
 }
 
@@ -562,7 +551,7 @@ private struct MRZStrip: View {
         let surname = clean.isEmpty ? "PLAYER" : clean
         let since = memberSince.map { $0.formatted(.dateTime.year()) } ?? "2026"
         return (
-            pad("PZN<\(surname)<<\(passportBrand.uppercased())<PASSPORT"),
+            pad("DRM<\(surname)<<\(passportBrand.uppercased())<PASSPORT"),
             pad("S\(stats.sessions)<T\(stats.activeLabel.uppercased())<P\(stats.places)<C\(stats.people)<<EST\(since)")
         )
     }
@@ -842,12 +831,8 @@ struct PassportShareCard: View {
                     .kerning(1.6)
                     .foregroundStyle(.white.opacity(0.62))
                 Spacer()
-                ZStack {
-                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
-                        .frame(width: 22, height: 22)
-                    Circle().fill(Ink.glow.opacity(0.9))
-                        .frame(width: 5, height: 5)
-                }
+                DromaMark(tint: .white.opacity(0.85))
+                    .frame(width: 26, height: 26)
             }
 
             Text(displayName)

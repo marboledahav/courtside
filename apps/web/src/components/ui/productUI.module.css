@@ -1,0 +1,684 @@
+/* ---------- phone shell ---------- */
+
+.phone {
+  width: min(340px, 82vw);
+  aspect-ratio: 340 / 692;
+  border-radius: 48px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-float);
+  padding: 10px;
+  position: relative;
+}
+
+.phoneScreen {
+  position: relative;
+  height: 100%;
+  border-radius: 40px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px 6px;
+  color: var(--ink);
+}
+
+.statusTime {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.statusIcons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- shared screen layout ---------- */
+
+.screen {
+  flex: 1;
+  padding: 10px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+
+.screenHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 2px 14px;
+}
+
+.screenTitle {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.closePill,
+.filterPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--gray);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 0 12px;
+}
+
+.closePill {
+  width: 30px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin: 12px 2px 8px;
+}
+
+.chipRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.chipActive {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--white);
+}
+
+/* level slider */
+
+.levelTrack {
+  position: relative;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--gray);
+  margin: 14px 6px 8px;
+}
+
+.levelFill {
+  position: absolute;
+  left: 38%;
+  right: 28%;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--green);
+}
+
+.levelHandle {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 4px rgba(10, 10, 10, 0.15);
+  transform: translate(-50%, -50%);
+}
+
+.levelScale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  padding: 0 4px;
+}
+
+.levelValue {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* generic row */
+
+.rowItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 14px;
+}
+
+.rowTitle {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rowMeta {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 1px;
+}
+
+.pinDot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 3px solid var(--green);
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 18px;
+}
+
+.primaryAction {
+  margin-top: auto;
+  height: 50px;
+  border-radius: 999px;
+  background: var(--black);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.footNote {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  margin-top: 10px;
+}
+
+/* ---------- map screen ---------- */
+
+.screenMap {
+  padding: 10px 12px 12px;
+}
+
+.mapSearch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--gray);
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink);
+  margin: 4px 4px 8px;
+}
+
+.mapSearchPin {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 3px solid var(--green);
+  flex-shrink: 0;
+}
+
+.mapSearchMeta {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.mapChips {
+  display: flex;
+  gap: 7px;
+  padding: 0 4px 10px;
+}
+
+.chipSm {
+  height: 29px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.mapViewport {
+  position: relative;
+  flex: 1;
+  border-radius: 26px;
+  background: var(--gray);
+  overflow: hidden;
+}
+
+.mapPan {
+  position: absolute;
+  inset: -12%;
+  animation: mapPan 8s var(--ease-inout) infinite;
+}
+
+@keyframes mapPan {
+  0% {
+    transform: translate(10px, 6px) scale(1.02);
+  }
+  32%,
+  88% {
+    transform: translate(-16px, -12px) scale(1.06);
+  }
+  100% {
+    transform: translate(10px, 6px) scale(1.02);
+  }
+}
+
+.mapStreets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mapYou {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--forest);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(14, 42, 31, 0.35);
+  z-index: 2;
+}
+
+.mapYouPulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(34, 197, 94, 0.6);
+  animation: youPulseSm 2.6s var(--ease-inout) infinite;
+}
+
+@keyframes youPulseSm {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.mapPin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.12);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.mapPinCoach {
+  background: var(--black);
+  color: var(--white);
+}
+
+.pinTag {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.pinTagWide {
+  composes: pinTag;
+}
+
+.mapDot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--green);
+  box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.18);
+}
+
+.mapCourt {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--white);
+  border: 4px solid var(--forest);
+}
+
+/* target pin highlight + tap ripple, synced with the sheet */
+.mapPinTarget {
+  animation: pinFocus 8s var(--ease-out) infinite;
+  z-index: 3;
+}
+
+@keyframes pinFocus {
+  0%,
+  34% {
+    box-shadow: 0 2px 8px rgba(10, 10, 10, 0.12);
+  }
+  44%,
+  86% {
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35), 0 4px 14px rgba(10, 10, 10, 0.16);
+  }
+  96%,
+  100% {
+    box-shadow: 0 2px 8px rgba(10, 10, 10, 0.12);
+  }
+}
+
+.tapRipple {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid rgba(34, 197, 94, 0.75);
+  opacity: 0;
+  animation: tapRipple 8s var(--ease-out) infinite;
+}
+
+@keyframes tapRipple {
+  0%,
+  36% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(0.85);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.mapSheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  box-shadow: 0 -8px 30px rgba(10, 10, 10, 0.14);
+  padding: 8px 14px 14px;
+  display: grid;
+  gap: 10px;
+  transform: translateY(calc(100% + 20px));
+  animation: sheetUp 8s var(--ease-out) infinite;
+  z-index: 4;
+}
+
+@keyframes sheetUp {
+  0%,
+  42% {
+    transform: translateY(calc(100% + 20px));
+  }
+  50%,
+  86% {
+    transform: translateY(0);
+  }
+  94%,
+  100% {
+    transform: translateY(calc(100% + 20px));
+  }
+}
+
+.sheetHandle {
+  justify-self: center;
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hairline);
+}
+
+.sheetRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sheetChips {
+  display: flex;
+  gap: 7px;
+}
+
+.sheetAction {
+  margin-top: 2px;
+  height: 44px;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapPan,
+  .mapYouPulse,
+  .mapPinTarget,
+  .tapRipple {
+    animation: none;
+  }
+
+  .mapSheet {
+    animation: none;
+    transform: none;
+  }
+}
+
+/* ---------- match screen ---------- */
+
+.matchCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  margin-top: 10px;
+  background: var(--white);
+}
+
+.matchCardBest {
+  border-color: rgba(34, 197, 94, 0.45);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.08);
+}
+
+.matchBody {
+  min-width: 0;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--forest);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.avatarGray {
+  background: var(--gray);
+  color: var(--ink-soft);
+}
+
+.fitBadge {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #157f3d;
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.fitBadgeSoft {
+  color: var(--ink-soft);
+  background: var(--gray);
+}
+
+.matchDetail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding: 8px 6px 0;
+}
+
+.matchDetailDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--green);
+}
+
+/* ---------- confirm screen ---------- */
+
+.sessionCard {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  padding: 18px 16px 6px;
+  box-shadow: var(--shadow-soft);
+}
+
+.sessionConfirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #157f3d;
+  margin-bottom: 10px;
+}
+
+.checkRing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #04170c;
+}
+
+.sessionTitle {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.sessionWhen {
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.avatarStack {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.avatarSm {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--forest);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--white);
+}
+
+.avatarSmB {
+  margin-left: -8px;
+  background: var(--green);
+  color: #04170c;
+}
+
+.calRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--gray);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.calIcon {
+  display: inline-flex;
+  color: var(--ink-soft);
+}
