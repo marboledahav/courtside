@@ -8,26 +8,29 @@
 set search_path = public, extensions;
 
 -- ---------- courts ----------
-insert into public.courts (name, address, location, access, indoor, surface, court_count, lights, tier, source)
+-- source_ref values match scripts/seed_courts_prod.sql, so running the
+-- production seed locally UPDATES these rows instead of duplicating
+-- them (duplicate names break prove_loop's court lookups).
+insert into public.courts (name, address, location, access, indoor, surface, court_count, lights, tier, source, source_ref)
 values
   ('Reed Park Tennis Courts', '1133 7th St, Santa Monica, CA',
    st_setsrid(st_makepoint(-118.4936, 34.0225), 4326)::geography,
-   'public', false, 'hard', 6, true,  'curated', 'seed'),
+   'public', false, 'hard', 6, true,  'curated', 'seed', 'sm-reed-park'),
   ('Memorial Park Tennis Courts', '1401 Olympic Blvd, Santa Monica, CA',
    st_setsrid(st_makepoint(-118.4700, 34.0195), 4326)::geography,
-   'public', false, 'hard', 4, true,  'curated', 'seed'),
+   'public', false, 'hard', 4, true,  'curated', 'seed', 'sm-memorial-park'),
   ('Douglas Park Tennis Courts', '2439 Wilshire Blvd, Santa Monica, CA',
    st_setsrid(st_makepoint(-118.4726, 34.0397), 4326)::geography,
-   'public', false, 'hard', null, null, 'imported', 'seed'),
+   'public', false, 'hard', null, null, 'imported', 'seed', 'sm-douglas-park'),
   ('Marine Park Tennis Courts', '1406 Marine St, Santa Monica, CA',
    st_setsrid(st_makepoint(-118.4525, 33.9986), 4326)::geography,
-   'public', false, 'hard', 4, true,  'imported', 'seed'),
+   'public', false, 'hard', 4, true,  'imported', 'seed', 'sm-marine-park'),
   ('Penmar Recreation Center', '1341 Lake St, Venice, CA',
    st_setsrid(st_makepoint(-118.4566, 33.9976), 4326)::geography,
-   'public', false, 'hard', null, null, 'imported', 'seed'),
+   'public', false, 'hard', null, null, 'imported', 'seed', 'venice-penmar'),
   ('Ocean View Park Tennis Courts', '2701 Barnard Way, Santa Monica, CA',
    st_setsrid(st_makepoint(-118.4885, 34.0000), 4326)::geography,
-   'public', false, 'hard', 3, false, 'imported', 'seed');
+   'public', false, 'hard', 3, false, 'imported', 'seed', 'sm-ocean-view-park');
 
 -- ---------- test users (local only) ----------
 -- Inserting into auth.users fires handle_new_user -> profiles rows.

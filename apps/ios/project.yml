@@ -18,6 +18,11 @@ targets:
     dependencies:
       - package: Supabase
         product: Supabase
+    # Release reads the cloud Supabase project from a gitignored
+    # xcconfig (see Config/Production.xcconfig.example).
+    # Debug talks to the local stack via Config.swift.
+    configFiles:
+      Release: Config/Production.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: life.arb.courtside
@@ -32,6 +37,14 @@ targets:
       properties:
         CFBundleDisplayName: Courtside
         UILaunchScreen: {}
+        # Cloud Supabase, injected from the Release xcconfig (empty in
+        # Debug, where Config.swift hardcodes localhost).
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+        # Loopback/.local http only — the local Supabase stack during
+        # development. Remote traffic still requires https.
         NSAppTransportSecurity:
-          # local Supabase over http during development only
           NSAllowsLocalNetworking: true
+        # No custom/proprietary encryption: skips the export-compliance
+        # prompt on every TestFlight upload.
+        ITSAppUsesNonExemptEncryption: false

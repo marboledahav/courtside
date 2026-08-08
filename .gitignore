@@ -22,3 +22,6 @@ build/
 *.dSYM.zip
 apps/ios/build/
 apps/ios/Courtside.xcodeproj/
+
+# Local production credentials (never commit)
+apps/ios/Config/Production.xcconfig
