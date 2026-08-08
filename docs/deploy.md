@@ -95,7 +95,31 @@ Use the GUI for the first upload.
   review notes — reviewers cannot sign up for a marketplace with no
   listings in it.
 
-## 5. Known gaps at first TestFlight
+## 5. Landing page
+
+Static, no build step, lives in `apps/landing/`.
+
+```bash
+cd apps/landing
+cp config.js config.js   # already committed with empty values
+vercel                   # or: import the repo at vercel.com, root apps/landing
+```
+
+Fill `config.js` with the same `supabaseUrl` / `supabaseAnonKey` as the
+app. Until they're set, the form politely says the waitlist isn't
+connected rather than failing silently.
+
+Signups go through the `join_waitlist` RPC — the `waitlist` table has
+no read policy, so a visitor holding the anon key still cannot read the
+list. Emails are lowercased, trimmed, and deduped.
+
+Read the list from the dashboard SQL editor:
+
+```sql
+select email, area, created_at from waitlist order by created_at desc;
+```
+
+## 6. Known gaps at first TestFlight
 
 Real, and fine for a beta — but say them in the tester notes:
 

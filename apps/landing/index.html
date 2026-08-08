@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Playzen — find someone to play with</title>
+<meta name="description" content="Post when you're free, see who's on court nearby, and book the hit. Tennis first, Los Angeles first.">
+<meta property="og:title" content="Playzen — find someone to play with">
+<meta property="og:description" content="Post when you're free, see who's on court nearby, and book the hit.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0a2019">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23227f5c'/></svg>">
+<style>
+  :root {
+    --ink: #0a2019;
+    --ink-2: #061710;
+    --glow: #4fcc82;
+    --paper: #ffffff;
+    --muted: rgba(255,255,255,0.62);
+    --muted-2: rgba(255,255,255,0.38);
+    --hair: rgba(255,255,255,0.10);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--ink-2);
+    color: var(--paper);
+    font: 400 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- hero ---------- */
+  header {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 480px at 82% 6%, rgba(79,204,130,0.16), transparent 60%),
+      linear-gradient(160deg, var(--ink) 0%, var(--ink-2) 100%);
+    border-bottom: 1px solid var(--hair);
+  }
+  header canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero { position: relative; padding: 26px 0 92px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; }
+  .seal { position: relative; width: 22px; height: 22px; }
+  .seal i { position: absolute; border-radius: 50%; display: block; }
+  .seal i:nth-child(1) { inset: 0; border: 1px solid rgba(255,255,255,0.35); }
+  .seal i:nth-child(2) { inset: 5px; border: 1px solid rgba(255,255,255,0.20); }
+  .seal i:nth-child(3) { inset: 9px; background: var(--glow); }
+  nav .nav-note { color: var(--muted-2); font-size: 14px; }
+
+  h1 {
+    margin: 74px 0 0;
+    font-size: clamp(40px, 7.2vw, 74px);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    max-width: 15ch;
+  }
+  h1 em { font-style: normal; color: var(--glow); }
+  .sub {
+    margin: 20px 0 0;
+    max-width: 46ch;
+    color: var(--muted);
+    font-size: clamp(17px, 2.2vw, 20px);
+  }
+
+  /* ---------- waitlist ---------- */
+  form { margin: 34px 0 0; display: flex; flex-wrap: wrap; gap: 10px; max-width: 520px; }
+  input[type=email] {
+    flex: 1 1 260px;
+    min-width: 0;
+    height: 54px;
+    padding: 0 18px;
+    color: var(--paper);
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    font: inherit;
+  }
+  input[type=email]::placeholder { color: rgba(255,255,255,0.42); }
+  input[type=email]:focus { outline: 2px solid var(--glow); outline-offset: 1px; }
+  button {
+    height: 54px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink-2);
+    font: 600 17px/1 inherit;
+    cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  button:hover { transform: translateY(-1px); }
+  button:disabled { opacity: .55; cursor: default; transform: none; }
+  .form-note { margin: 12px 0 0; font-size: 14px; color: var(--muted-2); min-height: 20px; }
+  .form-note.ok { color: var(--glow); }
+  .form-note.err { color: #ff9a8b; }
+
+  /* ---------- sections ---------- */
+  section { padding: 84px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  h2 {
+    margin: 0 0 34px;
+    font-size: clamp(26px, 3.6vw, 34px);
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+  .steps { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .step .n {
+    font: 600 12px/1 inherit;
+    letter-spacing: 0.14em;
+    color: var(--glow);
+    display: block;
+    margin-bottom: 12px;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 19px; letter-spacing: -0.01em; }
+  .step p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .lines { display: grid; gap: 0; }
+  .line {
+    display: flex;
+    gap: 18px;
+    align-items: baseline;
+    padding: 18px 0;
+    border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  .line:first-child { border-top: 0; }
+  .line dt { flex: 0 0 190px; color: var(--muted-2); font-size: 15px; }
+  .line dd { margin: 0; color: var(--paper); }
+  .line dd span { display: block; color: var(--muted); font-size: 15px; margin-top: 3px; }
+
+  footer { padding: 40px 0 60px; color: var(--muted-2); font-size: 14px; }
+  footer .row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; }
+
+  @media (max-width: 620px) {
+    .hero { padding-bottom: 64px; }
+    h1 { margin-top: 52px; }
+    section { padding: 60px 0; }
+    .line { flex-direction: column; gap: 4px; }
+    .line dt { flex: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    header canvas { display: none; }
+    button:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <canvas id="court" aria-hidden="true"></canvas>
+  <div class="wrap hero">
+    <nav>
+      <div class="brand">
+        <span class="seal" aria-hidden="true"><i></i><i></i><i></i></span>
+        Playzen
+      </div>
+      <div class="nav-note">Los Angeles · Tennis</div>
+    </nav>
+
+    <h1>Find someone to <em>play with</em>.</h1>
+    <p class="sub">
+      Post when you're free. See who's on court nearby. Book the hit —
+      free games, paid hits, and coaching, all on one map.
+    </p>
+
+    <form id="waitlist" novalidate>
+      <input id="email" type="email" name="email" required
+             autocomplete="email" placeholder="you@email.com"
+             aria-label="Email address">
+      <button id="submit" type="submit">Get early access</button>
+    </form>
+    <p class="form-note" id="note" role="status" aria-live="polite">
+      TestFlight invites go out to Los Angeles players first.
+    </p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="n">01</span>
+        <h3>Post a window</h3>
+        <p>Say you're free Tuesday 5–8pm, near Santa Monica, 60–90 minutes. Takes about twenty seconds.</p>
+      </div>
+      <div class="step">
+        <span class="n">02</span>
+        <h3>Appear on the map</h3>
+        <p>Nearby players see an open session, not a profile to swipe. You show up only while you're actually available.</p>
+      </div>
+      <div class="step">
+        <span class="n">03</span>
+        <h3>Get a request</h3>
+        <p>Someone proposes a time and a court. Accept, or counter with one that works better.</p>
+      </div>
+      <div class="step">
+        <span class="n">04</span>
+        <h3>Play</h3>
+        <p>It lands on your schedule. Afterwards they're a connection — one tap to run it back.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Built for how tennis actually works</h2>
+    <dl class="lines">
+      <div class="line">
+        <dt>Free hits and paid ones</dt>
+        <dd>Casual hits, paid hitting partners, and lessons live in the same place<span>Set a rate, or leave it open and let providers quote.</span></dd>
+      </div>
+      <div class="line">
+        <dt>Availability, not profiles</dt>
+        <dd>You're on the map while you're free, and off it when you're not<span>No feed to maintain, no messaging to keep up with.</span></dd>
+      </div>
+      <div class="line">
+        <dt>Your location stays yours</dt>
+        <dd>Flexible listings show an approximate area, never a pin on you<span>Exact spots are only ever a court you picked.</span></dd>
+      </div>
+      <div class="line">
+        <dt>A record worth keeping</dt>
+        <dd>Every completed session builds your Playzen Passport<span>Sessions, hours on court, places played, people met.</span></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <div>Playzen — in private beta, Los Angeles.</div>
+    <div><a href="mailto:marboleda@arb.life">marboleda@arb.life</a></div>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script>
+// ---- waitlist ------------------------------------------------------
+// Posts through the join_waitlist RPC: the anon key is a publishable
+// client key and the waitlist table itself is unreadable by anon.
+(function () {
+  var form = document.getElementById('waitlist');
+  var email = document.getElementById('email');
+  var button = document.getElementById('submit');
+  var note = document.getElementById('note');
+  var cfg = window.PLAYZEN_CONFIG || {};
+
+  function say(text, kind) {
+    note.textContent = text;
+    note.className = 'form-note' + (kind ? ' ' + kind : '');
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var value = email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      say('That email address looks incomplete.', 'err');
+      email.focus();
+      return;
+    }
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      say('Waitlist is not connected yet — email us and we will add you.', 'err');
+      return;
+    }
+
+    button.disabled = true;
+    say('Adding you…');
+
+    fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/join_waitlist', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.supabaseAnonKey,
+        Authorization: 'Bearer ' + cfg.supabaseAnonKey
+      },
+      body: JSON.stringify({ p_email: value, p_source: 'landing' })
+    }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      form.reset();
+      say("You're on the list — we'll email your TestFlight invite.", 'ok');
+    }).catch(function () {
+      say('Something went wrong. Try again in a moment.', 'err');
+    }).finally(function () {
+      button.disabled = false;
+    });
+  });
+})();
+
+// ---- hero court lines ----------------------------------------------
+// A slow, abstract court drawn behind the headline. Decorative only.
+(function () {
+  var canvas = document.getElementById('court');
+  if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ctx = canvas.getContext('2d');
+  var w = 0, h = 0, raf = null;
+
+  function resize() {
+    var ratio = Math.min(window.devicePixelRatio || 1, 2);
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = w * ratio;
+    canvas.height = h * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.055)';
+    ctx.lineWidth = 1;
+
+    // Perspective court lines converging toward the upper right.
+    var vx = w * 0.88, vy = h * 0.06;
+    for (var i = 0; i <= 7; i++) {
+      var y = h * (0.30 + i * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-40, y);
+      ctx.lineTo(vx, vy + (y - vy) * 0.16);
+      ctx.stroke();
+    }
+    for (var j = 0; j <= 5; j++) {
+      var x = w * (0.05 + j * 0.17);
+      ctx.beginPath();
+      ctx.moveTo(x, h);
+      ctx.lineTo(vx * 0.92 + x * 0.06, vy + h * 0.12);
+      ctx.stroke();
+    }
+
+    // One drifting ball of light: a session appearing somewhere.
+    var p = (t % 14000) / 14000;
+    var bx = w * (0.12 + p * 0.76);
+    var by = h * (0.72 - Math.sin(p * Math.PI) * 0.34);
+    var glow = ctx.createRadialGradient(bx, by, 0, bx, by, 46);
+    glow.addColorStop(0, 'rgba(79,204,130,0.42)');
+    glow.addColorStop(1, 'rgba(79,204,130,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(bx, by, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    raf = requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  raf = requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
