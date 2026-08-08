@@ -1,6 +1,117 @@
 import SwiftUI
 import CoreLocation
 
+/// Step one of the create flow: what is being set up. Picking a row
+/// opens the full form prefilled for that intent. The model has no
+/// demand/supply axis yet, so each intent maps to the nearest
+/// ListingType; "find a coach" posts read as availability for now.
+enum CreateIntent: Hashable {
+    case play, findCoach, offer
+
+    var formTitle: String {
+        switch self {
+        case .play: "Play with someone"
+        case .findCoach: "Find a coach"
+        case .offer: "Offer a session"
+        }
+    }
+    var prefillType: ListingType {
+        switch self {
+        case .play: .freeHit
+        case .findCoach: .lesson
+        case .offer: .paidHit
+        }
+    }
+}
+
+/// The medium-height first card of the create flow — dashboard-style
+/// header (27pt title + profile avatar, no close button; the tab bar is
+/// the way out), then three intent rows in the search card's browse-row
+/// style (flat, text-aligned, no backgrounds).
+struct CreateChooserCard: View {
+    let onPick: (CreateIntent) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center) {
+                    Text("Get on court")
+                        .font(.system(size: 27, weight: .bold))
+                    Spacer()
+                    ProfileAvatarMenu()
+                }
+                // Explicit break: the natural wrap point differs between
+                // the mid and full pane widths, which makes the last words
+                // reflow while the card is dragged.
+                Text("Play with someone, request training,\nor offer your time.")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color(.secondaryLabel))
+                    // Keep both lines when the pane is squeezed (peek):
+                    // clip below like the dashboard, don't re-truncate.
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 5)
+
+            VStack(alignment: .leading, spacing: 0) {
+                intentRow(icon: "figure.tennis",
+                          "Play with someone",
+                          subtitle: "Post a free hit, match, or practice window.") {
+                    onPick(.play)
+                }
+                intentRow(icon: "graduationcap",
+                          "Find a coach or paid partner",
+                          subtitle: "Request a lesson, training, or paid hit.") {
+                    onPick(.findCoach)
+                }
+                intentRow(icon: "banknote",
+                          "Offer a session",
+                          subtitle: "List coaching, training, or paid playing time.") {
+                    onPick(.offer)
+                }
+            }
+            .padding(.top, 16)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func intentRow(icon: String, _ title: String, subtitle: String,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 21))
+                    .foregroundStyle(.primary)
+                    .frame(width: 28)
+                // No Spacer here: its two extra HStack gaps cost 20pt,
+                // and the pane is 18pt narrower at mid than at full — the
+                // longest subtitle must fit at natural size at BOTH widths
+                // or the scale factor re-solves live during the drag.
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text(title)
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.92)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.92)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.tertiaryLabel))
+            }
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// The under-30-seconds create flow. Defaults are chosen so the fastest
 /// path is: pick type -> pick court -> Publish.
 struct CreateListingView: View {
@@ -14,6 +125,9 @@ struct CreateListingView: View {
     /// In-card mode: no NavigationStack, header row with a close button,
     /// and completion reported via onClose instead of dismiss.
     var embedded = false
+    var title = "Post availability"
+    /// Present when the form was reached from the intent chooser.
+    var onBack: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
 
     @State private var type: ListingType = .freeHit
@@ -37,9 +151,19 @@ struct CreateListingView: View {
     var body: some View {
         if embedded {
             VStack(spacing: 0) {
-                HStack {
-                    Text("Post availability")
+                HStack(spacing: 12) {
+                    if let onBack {
+                        Button(action: onBack) {
+                            Image(systemName: "chevron.backward")
+                                .font(.system(size: 21, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .accessibilityLabel("Back")
+                    }
+                    Text(title)
                         .font(.system(size: 27, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer()
                     Button {
                         onClose?()
