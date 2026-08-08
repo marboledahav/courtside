@@ -1,4 +1,4 @@
-# Courtside (working title)
+# Courtside (placeholder title)
 
 The fastest way for tennis players to find, schedule, and book local tennis sessions.
 Free hits, paid hits, and lessons — one profile, one map, no endless messaging.
