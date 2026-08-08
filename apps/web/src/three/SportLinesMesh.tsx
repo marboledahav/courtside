@@ -6,10 +6,14 @@ import * as THREE from "three";
 import { sceneState } from "@/lib/scrollState";
 import { SPORT_LINES, LINE_COUNT, LINE_POINTS } from "@/lib/sportGeometry";
 import { SPORTS } from "@/lib/sports";
-import { ss, easeInOut } from "./sceneShared";
+import { ss, easeInOut, layout } from "./sceneShared";
 
 const FIELD_Y = -1.32;
 const SCALE = 1.18;
+/// Portrait sees a much narrower slice of the plane, so the court
+/// geometry shrinks to stay a readable shape instead of a set of lines
+/// running off both edges.
+const MOBILE_SCALE = 0.66;
 
 /**
  * The multi-sport morph: LINE_COUNT hairline loops on the field plane
@@ -66,8 +70,10 @@ export function SportLinesMesh() {
     const hold = 0.6;
     const morph = i >= n - 1 ? 0 : frac <= hold ? 0 : easeInOut((frac - hold) / (1 - hold));
 
-    // Skip vertex writes when nothing changed meaningfully.
-    const writeKey = i + morph;
+    // Skip vertex writes when nothing changed meaningfully (the scale
+    // is part of the key so a resize still re-writes the vertices).
+    const scale = layout.mobile ? MOBILE_SCALE : SCALE;
+    const writeKey = i + morph + scale * 100;
     if (Math.abs(writeKey - lastWrite.current) < 0.0005) return;
     lastWrite.current = writeKey;
 
@@ -79,9 +85,9 @@ export function SportLinesMesh() {
       for (let p = 0; p < LINE_POINTS; p++) {
         const pa = a[l][p];
         const pb = b[l][p];
-        arr[p * 3] = (pa.x + (pb.x - pa.x) * morph) * SCALE;
+        arr[p * 3] = (pa.x + (pb.x - pa.x) * morph) * scale;
         arr[p * 3 + 1] = 0.015;
-        arr[p * 3 + 2] = (pa.y + (pb.y - pa.y) * morph) * SCALE;
+        arr[p * 3 + 2] = (pa.y + (pb.y - pa.y) * morph) * scale;
       }
       attr.needsUpdate = true;
       geometries[l].computeBoundingSphere();

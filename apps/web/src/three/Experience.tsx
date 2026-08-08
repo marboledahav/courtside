@@ -18,6 +18,18 @@ const POSES = {
   finale: { pos: new THREE.Vector3(0, 0.5, 9.6), look: new THREE.Vector3(0, 0.3, 0) },
 };
 
+/**
+ * Portrait viewports see a far narrower slice of the world, so the
+ * field phases need the camera pulled back and raised to keep the
+ * geometry readable. Desktop keeps POSES exactly as authored.
+ */
+const MOBILE_POSES = {
+  hero: { pos: new THREE.Vector3(0, 0.1, 9.4), look: new THREE.Vector3(0, 0.1, 0) },
+  network: { pos: new THREE.Vector3(0, 7.4, 13.6), look: new THREE.Vector3(0, -1.2, -0.3) },
+  sport: { pos: new THREE.Vector3(0, 11.2, 8.6), look: new THREE.Vector3(0, -1.3, -0.1) },
+  finale: { pos: new THREE.Vector3(0, 0.5, 11.4), look: new THREE.Vector3(0, 0.55, 0) },
+};
+
 export function Experience() {
   const { gl, scene, camera, invalidate, size } = useThree();
 
@@ -83,21 +95,25 @@ export function Experience() {
     const toSport = ss(sportT, 0.0, 0.22);
     const toFinale = ss(finaleT, 0.02, 0.4);
 
-    tmpPos.copy(POSES.hero.pos);
+    const poses = layout.mobile ? MOBILE_POSES : POSES;
+
+    tmpPos.copy(poses.hero.pos);
     tmpPos.z += heroT * -0.5;
-    tmpLook.copy(POSES.hero.look);
-    if (layout.mobile) tmpLook.x = 0;
+    tmpLook.copy(poses.hero.look);
 
-    tmpPos.lerp(POSES.network.pos, toNetwork);
-    tmpLook.lerp(POSES.network.look, toNetwork);
-    tmpPos.lerp(POSES.sport.pos, toSport);
-    tmpLook.lerp(POSES.sport.look, toSport);
-    tmpPos.lerp(POSES.finale.pos, toFinale);
-    tmpLook.lerp(POSES.finale.look, toFinale);
+    tmpPos.lerp(poses.network.pos, toNetwork);
+    tmpLook.lerp(poses.network.look, toNetwork);
+    tmpPos.lerp(poses.sport.pos, toSport);
+    tmpLook.lerp(poses.sport.look, toSport);
+    tmpPos.lerp(poses.finale.pos, toFinale);
+    tmpLook.lerp(poses.finale.look, toFinale);
 
-    // cursor parallax — subtle, never on the story's critical axis
-    tmpPos.x += pointerX * 0.22;
-    tmpPos.y += -pointerY * 0.14;
+    // Cursor parallax — subtle, never on the story's critical axis, and
+    // pointless on touch where there is no hover.
+    if (!layout.mobile) {
+      tmpPos.x += pointerX * 0.22;
+      tmpPos.y += -pointerY * 0.14;
+    }
 
     const k = 1 - Math.exp(-delta * 5.2);
     cur.current.pos.lerp(tmpPos, k);

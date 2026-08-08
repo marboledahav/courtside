@@ -11,7 +11,7 @@ import {
   endRingSpec,
   TUBE_RADIUS,
 } from "./markCurves";
-import { ss, layout } from "./sceneShared";
+import { ss, layout, visibleSize, MARK_WORLD, finaleTransform } from "./sceneShared";
 
 const TUBULAR = 220;
 const RADIAL = 14;
@@ -71,7 +71,7 @@ export function FinaleMark() {
 
   const tmp = useRef(new THREE.Vector3());
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera, size }) => {
     const t = clock.elapsedTime;
     const { finaleT, celebrate, celebrateAt } = sceneState;
 
@@ -80,9 +80,24 @@ export function FinaleMark() {
     g.visible = present;
     if (!present) return;
 
-    const scale = layout.mobile ? 0.72 : 1;
+    // Portrait: shrink to the visible width and lift the mark above the
+    // waitlist form so it reads as a backdrop, not as noise behind the
+    // input labels.
+    let scale = 1;
+    let y = 0.35;
+    if (layout.mobile) {
+      const view = visibleSize(
+        (camera as THREE.PerspectiveCamera).fov,
+        camera.position.z + 0.6,
+        size.width / size.height
+      );
+      scale = Math.min(0.72, (view.w * 0.62) / MARK_WORLD.w);
+      y = view.h * 0.5 - (MARK_WORLD.h * scale) / 2 - view.h * 0.04;
+    }
     g.scale.setScalar(scale);
-    g.position.set(0, 0.35, -0.6);
+    g.position.set(0, y, -0.6);
+    finaleTransform.scale = scale;
+    finaleTransform.y = y;
     g.rotation.y = Math.sin(t * 0.26) * 0.045 + sceneState.pointerX * 0.06;
     g.rotation.x = Math.sin(t * 0.4) * 0.02 + sceneState.pointerY * 0.04;
 
@@ -91,7 +106,10 @@ export function FinaleMark() {
     courseMesh.current.geometry.setDrawRange(0, Math.floor(courseIn * TUBULAR) * RADIAL * 6);
     stemMesh.current.geometry.setDrawRange(0, Math.floor(stemIn * STEM_TUBULAR) * RADIAL * 6);
 
-    const bodyAlpha = ss(finaleT, 0.28, 0.5);
+    // On a phone the copy and form sit over the mark rather than beside
+    // it, so it steps back to a watermark instead of competing.
+    const veil = layout.mobile ? 0.4 : 1;
+    const bodyAlpha = ss(finaleT, 0.28, 0.5) * veil;
     mats.white.opacity = bodyAlpha;
     nodeRing.current.scale.setScalar(Math.max(0.001, ss(courseIn, 0.02, 0.2)));
 
@@ -125,7 +143,7 @@ export function FinaleMark() {
     }
 
     endRing.current.scale.setScalar(Math.max(0.001, endIn * idlePulse * (1 + flare * 0.35)));
-    mats.green.opacity = Math.max(bodyAlpha, endIn);
+    mats.green.opacity = Math.max(bodyAlpha, endIn * (layout.mobile ? 0.75 : 1));
     mats.green.emissiveIntensity = 0.4 + Math.sin(t * 2.3) * 0.07 + flare * 1.5;
   });
 

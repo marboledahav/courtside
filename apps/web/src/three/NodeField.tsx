@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { sceneState } from "@/lib/scrollState";
 import { markScatterPoints } from "./markCurves";
-import { ss, makeRng, heroMarkWorld, layout } from "./sceneShared";
+import { ss, makeRng, heroMarkWorld, layout, finaleTransform } from "./sceneShared";
 import styles from "./scene.module.css";
 
 const FIELD_Y = -1.32;
@@ -22,11 +22,13 @@ interface NodeData {
   speed: number;
 }
 
+/** `short` is used on portrait, where the full strings would run off
+ *  both edges of the frame. */
 const LABELS = [
-  { text: "Player · 4.0 · Available tonight", node: 2, green: false },
-  { text: "Coach · Private session · Tomorrow", node: 9, green: false },
-  { text: "Court · Lights · 0.8 mi", node: 16, green: false },
-  { text: "Open session · Free · 6:30 PM", node: WHITE_COUNT + 1, green: true },
+  { text: "Player · 4.0 · Available tonight", short: "Player · 4.0 · Tonight", node: 2, green: false },
+  { text: "Coach · Private session · Tomorrow", short: "Coach · Tomorrow", node: 9, green: false },
+  { text: "Court · Lights · 0.8 mi", short: "Court · 0.8 mi", node: 16, green: false },
+  { text: "Open session · Free · 6:30 PM", short: "Open session · 6:30", node: WHITE_COUNT + 1, green: true },
 ];
 
 /** Hand-placed field positions for labeled nodes, composed against the
@@ -43,6 +45,10 @@ const ROUTE_FROM = 2;
 const ROUTE_TO = WHITE_COUNT + 1;
 
 export function NodeField() {
+  /// Reactive (re-renders only on resize) — label anchors are DOM, so
+  /// they must be repositioned for portrait rather than left to spill
+  /// off the sides of a narrow frame.
+  const isNarrow = useThree((s) => s.size.width < 880);
   const whiteRef = useRef<THREE.InstancedMesh>(null!);
   const greenRef = useRef<THREE.InstancedMesh>(null!);
   const streetsRef = useRef<THREE.LineSegments>(null!);
@@ -152,16 +158,21 @@ export function NodeField() {
     return { nodes, streetsGeo, mats };
   }, []);
 
-  // Route tube between two field nodes (drawn during late network phase)
+  // Route tube between two field nodes (drawn during late network
+  // phase). Rebuilt on breakpoint change so it tracks the same
+  // compression the instanced nodes use.
   const ROUTE_TUBULAR = 64;
+  const squash = (v: THREE.Vector3) =>
+    new THREE.Vector3(v.x * (isNarrow ? 0.3 : 1), v.y, v.z * (isNarrow ? 0.62 : 1));
   const routeGeo = useMemo(() => {
-    const a = nodes[ROUTE_FROM].field;
-    const b = nodes[ROUTE_TO].field;
+    const a = squash(nodes[ROUTE_FROM].field);
+    const b = squash(nodes[ROUTE_TO].field);
     const mid = a.clone().lerp(b, 0.5);
     mid.y += 0.55;
-    const curve = new THREE.CatmullRomCurve3([a.clone(), mid, b.clone()]);
+    const curve = new THREE.CatmullRomCurve3([a, mid, b]);
     return new THREE.TubeGeometry(curve, ROUTE_TUBULAR, 0.022, 8, false);
-  }, [nodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, isNarrow]);
 
   const dummy = useRef(new THREE.Object3D());
   const tmp = useRef(new THREE.Vector3());
@@ -185,10 +196,27 @@ export function NodeField() {
     );
 
     const g = groupRef.current;
-    g.visible = nodeAlphaBase > 0.005 || fieldIn * exit > 0.005;
-    if (!g.visible) return;
+    const onScreen = nodeAlphaBase > 0.005 || fieldIn * exit > 0.005;
+    g.visible = onScreen;
+    if (!onScreen) {
+      // Html labels render into the DOM outside the canvas, so hiding
+      // the group does not hide them. Without this they keep whatever
+      // opacity they had when the group went away and bleed into the
+      // next section — visible after any jump that skips frames.
+      labelRefs.current.forEach((el) => {
+        if (el) {
+          el.style.opacity = "0";
+          el.style.visibility = "hidden";
+        }
+      });
+      return;
+    }
 
-    // node positions
+    // Node positions. Portrait compresses the field toward the centre
+    // so the network reads as a dense cluster rather than a handful of
+    // specks scattered past the edges of a narrow frame.
+    const fx = layout.mobile ? 0.3 : 1;
+    const fz = layout.mobile ? 0.62 : 1;
     const d = dummy.current;
     for (let i = 0; i < TOTAL; i++) {
       const n = nodes[i];
@@ -202,15 +230,17 @@ export function NodeField() {
       const hy = heroMarkWorld.y + n.shell.y + Math.sin(t * n.speed + i * 1.7) * 0.12;
 
       tmp.current.set(
-        THREE.MathUtils.lerp(hx, n.field.x, w),
+        THREE.MathUtils.lerp(hx, n.field.x * fx, w),
         THREE.MathUtils.lerp(hy, n.field.y, w),
-        THREE.MathUtils.lerp(hz, n.field.z, w)
+        THREE.MathUtils.lerp(hz, n.field.z * fz, w)
       );
-      // finale: converge into the mark (finale mark sits near origin, facing camera)
+      // Finale: converge onto the mark's strokes, using whatever scale
+      // and height the finale mark settled on for this viewport.
       if (q > 0) {
+        const fs = finaleTransform.scale;
         tmp.current.set(
-          THREE.MathUtils.lerp(tmp.current.x, n.mark.x * (layout.mobile ? 0.72 : 1), q),
-          THREE.MathUtils.lerp(tmp.current.y, n.mark.y * (layout.mobile ? 0.72 : 1) + 0.35, q),
+          THREE.MathUtils.lerp(tmp.current.x, n.mark.x * fs, q),
+          THREE.MathUtils.lerp(tmp.current.y, n.mark.y * fs + finaleTransform.y, q),
           THREE.MathUtils.lerp(tmp.current.z, n.mark.z - 0.6, q)
         );
       }
@@ -281,7 +311,11 @@ export function NodeField() {
         ref={pulseRef}
         material={mats.pulse}
         rotation-x={-Math.PI / 2}
-        position={[nodes[ROUTE_TO].field.x, FIELD_Y + 0.02, nodes[ROUTE_TO].field.z]}
+        position={[
+          nodes[ROUTE_TO].field.x * (isNarrow ? 0.3 : 1),
+          FIELD_Y + 0.02,
+          nodes[ROUTE_TO].field.z * (isNarrow ? 0.62 : 1),
+        ]}
       >
         <ringGeometry args={[0.88, 0.95, 40]} />
       </mesh>
@@ -289,7 +323,11 @@ export function NodeField() {
       {LABELS.map((l, li) => (
         <Html
           key={l.text}
-          position={[nodes[l.node].field.x, FIELD_Y + 0.34, nodes[l.node].field.z]}
+          position={[
+            nodes[l.node].field.x * (isNarrow ? 0.3 : 1),
+            FIELD_Y + 0.34,
+            nodes[l.node].field.z * (isNarrow ? 0.62 : 1),
+          ]}
           center
           zIndexRange={[10, 0]}
           wrapperClass={styles.labelWrapper}
@@ -301,7 +339,7 @@ export function NodeField() {
             className={`${styles.label} ${l.green ? styles.labelGreen : ""}`}
             style={{ opacity: 0, visibility: "hidden" }}
           >
-            {l.text}
+            {isNarrow ? l.short : l.text}
           </div>
         </Html>
       ))}

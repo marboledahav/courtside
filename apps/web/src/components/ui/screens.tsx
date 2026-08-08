@@ -57,7 +57,9 @@ export function MapScreen() {
             DK
             <em className={styles.pinTag}>Coach</em>
           </span>
-          <span className={`${styles.mapDot}`} style={{ left: "76%", top: "58%" }}>
+          {/* Kept clear of the right edge — its tag is the widest one
+              and the viewport clips at narrow phone widths. */}
+          <span className={`${styles.mapDot}`} style={{ left: "68%", top: "58%" }}>
             <em className={styles.pinTagWide}>Open rally · 6:30</em>
           </span>
           <span className={`${styles.mapCourt}`} style={{ left: "49%", top: "47%" }}>

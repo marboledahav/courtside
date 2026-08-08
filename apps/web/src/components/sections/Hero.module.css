@@ -155,9 +155,65 @@
     height: 180vh;
   }
 
+  /* Portrait: the mark owns the top of the frame, the copy owns the
+     bottom. A scrim between them keeps the headline legible no matter
+     where the 3D drifts. */
+  .sticky {
+    align-items: flex-end;
+  }
+
+  .sticky::before {
+    content: "";
+    position: absolute;
+    inset: 34% 0 0 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 28, 20, 0) 0%,
+      rgba(8, 28, 20, 0.7) 32%,
+      rgba(8, 28, 20, 0.93) 58%
+    );
+    pointer-events: none;
+  }
+
+  .inner {
+    position: relative;
+    z-index: 1;
+    align-items: flex-end;
+    padding-bottom: 40px;
+  }
+
+  /* A phone doesn't need to be told the page scrolls, and the cue
+     would land under the CTAs. */
+  .scrollCue {
+    display: none;
+  }
+
   .copy {
     max-width: 100%;
-    padding-top: calc(var(--nav-h) + 16px);
+    padding-top: 0;
+  }
+
+  .launchNote {
+    margin-bottom: 16px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+  }
+
+  .lede {
+    margin-top: 14px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .ctas {
+    margin-top: 22px;
+    gap: 10px;
+  }
+
+  /* Both CTAs on one row at 360px+ rather than a stacked stack. */
+  .ctas :global(.btn) {
+    padding: 0 16px;
+    font-size: 14.5px;
   }
 }
 

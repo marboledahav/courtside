@@ -178,8 +178,10 @@
 }
 
 @media (max-width: 960px) {
+  /* minmax(0, …) — a plain 1fr track takes its minimum from the widest
+     nowrap child, which pushes the whole grid past the viewport. */
   .inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stage {
@@ -191,6 +193,31 @@
   }
 
   .cardMember {
+    display: none;
+  }
+
+  .cardHome {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Four stats across is too tight — two rows of two. */
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 8px;
+    align-items: start;
+    padding-top: 24px;
+  }
+
+  .card {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
+
+  .cardTicks {
     display: none;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useReveal } from "@/lib/useSectionEffects";
+import { useMediaQuery } from "@/lib/useReducedMotion";
 import { track } from "@/lib/analytics";
 import styles from "./ModesMap.module.css";
 
@@ -22,16 +23,18 @@ interface MapNode {
   meta?: string;
   kind: "player" | "coach" | "session" | "court";
   modes: Mode[];
+  /** Dropped on narrow fields, where the pills would crowd "You". */
+  hideNarrow?: boolean;
 }
 
 const NODES: MapNode[] = [
   { id: "p1", x: 24, y: 30, title: "Alex · 4.0", meta: "Tonight", kind: "player", modes: ["players", "sessions"] },
   { id: "p2", x: 72, y: 22, title: "Sam · 3.5", meta: "Weekend", kind: "player", modes: ["players"] },
   { id: "p3", x: 82, y: 60, title: "Ivy · 4.5", meta: "Mornings", kind: "player", modes: ["players"] },
-  { id: "p4", x: 12, y: 62, title: "Noah · 4.0", meta: "Lunch hits", kind: "player", modes: ["players"] },
+  { id: "p4", x: 12, y: 62, title: "Noah · 4.0", meta: "Lunch hits", kind: "player", modes: ["players"], hideNarrow: true },
   { id: "c1", x: 32, y: 74, title: "Coach Dan", meta: "$40 · private", kind: "coach", modes: ["coaches"] },
   { id: "c2", x: 63, y: 38, title: "Coach Mia", meta: "Serve clinic Sat", kind: "coach", modes: ["coaches", "sessions"] },
-  { id: "c3", x: 18, y: 20, title: "Leo · hitting partner", meta: "$25 · paid practice", kind: "coach", modes: ["coaches"] },
+  { id: "c3", x: 18, y: 20, title: "Leo · hitting partner", meta: "$25 · paid practice", kind: "coach", modes: ["coaches"], hideNarrow: true },
   { id: "s1", x: 18, y: 46, title: "Open rally · Free", meta: "6:30 PM", kind: "session", modes: ["sessions"] },
   { id: "s2", x: 56, y: 76, title: "Doubles · needs 1", meta: "Tomorrow 9 AM", kind: "session", modes: ["sessions"] },
   { id: "v1", x: 42, y: 16, title: "Riverside Park", meta: "4 courts · lights", kind: "court", modes: ["courts"] },
@@ -76,6 +79,14 @@ export function ModesMap() {
   const ref = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>("players");
+  /// Node pills are laid out in percentages but have a fixed pixel
+  /// width, so on a narrow field the outer ones would hang off the
+  /// edges. Pull every node toward the centre instead of clipping.
+  const narrow = useMediaQuery("(max-width: 700px)");
+  const fit = (n: MapNode) => ({
+    x: narrow ? 50 + (n.x - 50) * 0.56 : n.x,
+    y: narrow ? 50 + (n.y - 50) * 1.12 : n.y,
+  });
 
   useReveal(ref);
 
@@ -154,9 +165,9 @@ export function ModesMap() {
               {/* route from You to the featured node */}
               <svg className={styles.routeLayer} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path
-                  key={mode}
+                  key={`${mode}-${narrow}`}
                   className={styles.routePath}
-                  d={routePath(YOU, featured)}
+                  d={routePath(YOU, fit(featured))}
                   pathLength={1}
                 />
               </svg>
@@ -167,8 +178,9 @@ export function ModesMap() {
               </span>
 
               {NODES.map((n) => {
-                const visible = n.modes.includes(mode);
+                const visible = n.modes.includes(mode) && !(narrow && n.hideNarrow);
                 const isFeatured = visible && n.id === FEATURED[mode];
+                const p = fit(n);
                 return (
                   <span
                     key={n.id}
@@ -178,7 +190,7 @@ export function ModesMap() {
                       visible ? styles.nodeVisible : "",
                       isFeatured ? styles.nodeFeatured : "",
                     ].join(" ")}
-                    style={pos(n.x, n.y)}
+                    style={pos(p.x, p.y)}
                     aria-hidden={!visible}
                   >
                     <i className={styles.nodeDot} aria-hidden="true" />

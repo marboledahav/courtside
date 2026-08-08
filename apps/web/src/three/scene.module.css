@@ -43,3 +43,10 @@
   color: #86efac;
   border-color: rgba(34, 197, 94, 0.45);
 }
+
+@media (max-width: 880px) {
+  .label {
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+}

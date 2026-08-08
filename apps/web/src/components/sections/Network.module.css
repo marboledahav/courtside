@@ -68,6 +68,30 @@
   .network {
     height: 240vh;
   }
+
+  /* Same treatment as the hero: the node field reads above, the copy
+     sits on a scrim below it. */
+  .sticky::before {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 28, 20, 0) 0%,
+      rgba(8, 28, 20, 0.72) 34%,
+      rgba(8, 28, 20, 0.94) 60%
+    );
+    pointer-events: none;
+  }
+
+  .inner {
+    z-index: 1;
+    padding-bottom: clamp(40px, 7vh, 72px);
+  }
+
+  .copy {
+    gap: 14px;
+  }
 }
 
 :global(html[data-webgl="no"]) .network {

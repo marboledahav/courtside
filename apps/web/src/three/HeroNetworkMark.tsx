@@ -11,7 +11,7 @@ import {
   endRingSpec,
   TUBE_RADIUS,
 } from "./markCurves";
-import { ss, heroMarkWorld, layout } from "./sceneShared";
+import { ss, heroMarkWorld, layout, visibleSize, MARK_WORLD } from "./sceneShared";
 
 const TUBULAR = 220;
 const RADIAL = 14;
@@ -65,7 +65,7 @@ export function HeroNetworkMark() {
   const hoverLerp = useRef(0);
   const tmpV = useRef(new THREE.Vector3());
 
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera, size }) => {
     const g = group.current;
     if (!g) return;
     const t = clock.elapsedTime;
@@ -89,14 +89,29 @@ export function HeroNetworkMark() {
     nodeRing.current.scale.setScalar(Math.max(0.001, ss(since, 0.05, 0.45)));
 
     // -- placement: responsive float, opening with heroT, unfolding ------
-    const targetX = layout.mobile ? 0 : 1.62;
-    const targetY = layout.mobile ? 1.28 : 0.05;
-    const targetScale = (layout.mobile ? 0.62 : 1) * (1 + heroT * 0.35 + unfold * 0.5);
+    // On portrait the frustum is far narrower than it is tall, so the
+    // mark is sized from the actual visible width and parked in the top
+    // third — the headline owns the bottom half and is never behind it.
+    let targetX = 1.62;
+    let targetY = 0.05;
+    let baseScale = 1;
+    if (layout.mobile) {
+      const view = visibleSize(
+        (camera as THREE.PerspectiveCamera).fov,
+        camera.position.z,
+        size.width / size.height
+      );
+      targetX = 0;
+      baseScale = Math.min(0.62, (view.w * 0.66) / MARK_WORLD.w);
+      // Sit the mark's centre in the upper third of the frame.
+      targetY = view.h * 0.5 - (MARK_WORLD.h * baseScale) / 2 - view.h * 0.035;
+    }
+    const targetScale = baseScale * (1 + heroT * 0.35 + unfold * 0.5);
 
     const floatY = Math.sin(t * 0.6) * 0.055 * (1 - unfold);
     g.position.set(
       THREE.MathUtils.lerp(targetX, 0, unfold),
-      THREE.MathUtils.lerp(targetY, -1.1, unfold) + floatY,
+      THREE.MathUtils.lerp(targetY, layout.mobile ? -0.4 : -1.1, unfold) + floatY,
       THREE.MathUtils.lerp(0, -1.4, unfold)
     );
     g.scale.setScalar(targetScale);

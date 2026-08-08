@@ -73,6 +73,38 @@
   }
 
   .inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The mark sits behind this card on a phone — the form needs a solid
+     enough backing that field labels never compete with it. */
+  .formWrap {
+    background: rgba(6, 22, 15, 0.9);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .heading {
+    max-width: 100%;
+  }
+
+  /* Veil the headline block for the same reason. */
+  .copy {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .copy::before {
+    content: "";
+    position: absolute;
+    inset: -24px -20px -18px -20px;
+    z-index: -1;
+    border-radius: var(--r-lg);
+    background: radial-gradient(
+      120% 100% at 30% 40%,
+      rgba(8, 28, 20, 0.92) 0%,
+      rgba(8, 28, 20, 0.72) 55%,
+      rgba(8, 28, 20, 0) 100%
+    );
   }
 }

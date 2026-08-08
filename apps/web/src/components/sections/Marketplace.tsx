@@ -104,13 +104,14 @@ export function Marketplace() {
             ))}
           </div>
 
-          {/* One route through participant → expertise → venue */}
+          {/* One route through participant → expertise → venue.
+              Hidden below 700px (see the stylesheet) — the stacked
+              blocks carry the same route language there. */}
           <svg
             ref={svgRef}
             className={styles.diagram}
             viewBox="0 0 1200 240"
-            role="img"
-            aria-label="One route connects a player, a coach, and a court on Droma"
+            aria-hidden="true"
           >
             <path
               data-route
