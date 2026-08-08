@@ -53,6 +53,24 @@ struct HomeView: View {
     @State private var lastCardTab: AppTab = .explore
     @State private var showConnections = false
     @State private var createPrefillCourt: Court?
+    /// nil = the create card is on its intent chooser (medium height);
+    /// set = the summary composer for that intent (tall, bar hidden).
+    @State private var createIntent: CreateIntent?
+    /// One draft per intent, preserved across close/reopen. Prefill
+    /// refreshes anything stale (dates) when the flow reopens.
+    @State private var drafts: [CreateIntent: ListingDraft] = [:]
+    /// Set before switching to the create tab to land directly in the
+    /// composer for that intent (dashboard CTAs) — the tab onChange
+    /// consumes it instead of resetting to the chooser.
+    @State private var pendingCreateIntent: CreateIntent?
+    /// When set, the explore card shows this listing's compact preview
+    /// instead of the dashboard (Best Nearby tap-through).
+    @State private var exploreListingPreview: MapListing?
+    /// Bumps ExploreMapLayer to re-seed its camera from mapRegion.
+    @State private var mapSeedTick = 0
+    /// Reverse-geocoded name for the current map area ("Santa Monica").
+    @State private var areaName: String?
+    @State private var showFinances = false
     @State private var error: String?
 
     /// Flighty-style over-drag choreography: pulling the pane below its
@@ -73,6 +91,9 @@ struct HomeView: View {
             }
             Tab("Create", systemImage: "plus", value: AppTab.create) {
                 createTab
+                    .toolbarVisibility(
+                        createIntent != nil || hideBar ? .hidden : .visible,
+                        for: .tabBar)
             }
             Tab("Schedule", systemImage: "calendar", value: AppTab.myHits) {
                 myHitsTab
@@ -87,10 +108,18 @@ struct HomeView: View {
             if new == .explore || new == .myHits {
                 lastCardTab = new
             }
+            if new == .explore { exploreListingPreview = nil }
+            // Entering Create starts at the intent chooser unless a
+            // dashboard CTA queued a direct jump into the composer.
+            if new == .create {
+                createIntent = pendingCreateIntent
+                pendingCreateIntent = nil
+            }
             // Defer one runloop so the new tab's card mounts at the current
             // height first, THEN visibly moves to its target.
             let target: PaneDetent? = switch new {
-            case .search, .create: .full
+            case .search: .full
+            case .create: createIntent != nil ? .full : .mid
             case .explore, .myHits: paneDetent == .full ? .mid : nil
             }
             if let target, target != paneDetent {
@@ -101,8 +130,12 @@ struct HomeView: View {
                 }
             }
         }
-        .task { await load() }
+        .task {
+            await load()
+            await geocodeArea()
+        }
         .onChange(of: app.refreshTick) { Task { await load() } }
+        .sheet(isPresented: $showFinances) { FinancesSheet() }
         .sheet(item: $selectedCourt) { court in
             CourtDetailSheet(court: court, allListings: listings) {
                 selectedCourt = nil
@@ -131,6 +164,7 @@ struct HomeView: View {
                 listings: listings,
                 region: $mapRegion,
                 mapCenter: $mapCenter,
+                seedTick: mapSeedTick,
                 onSelectCourt: { selectedCourt = $0 },
                 onSelectListing: { selectedListing = $0 }
             )
@@ -139,22 +173,90 @@ struct HomeView: View {
             topControls
 
             FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
-                DashboardContent(
-                    profile: app.profile,
-                    hits: hits,
-                    requests: requests,
-                    connections: connections,
-                    listings: listings,
-                    onOpenMyHits: { tab = .myHits },
-                    onOpenConnections: { showConnections = true },
-                    onSelectListing: { selectedListing = $0 }
-                )
+                if let preview = exploreListingPreview {
+                    ListingPreviewCard(
+                        listing: preview,
+                        courts: courts,
+                        onOpenDetails: { selectedListing = preview },
+                        onBack: {
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                                exploreListingPreview = nil
+                            }
+                        }
+                    )
+                } else {
+                    DashboardContent(
+                        profile: app.profile,
+                        memberSince: app.session?.user.createdAt,
+                        hits: hits,
+                        requests: requests,
+                        connections: connections,
+                        listings: listings,
+                        courts: courts,
+                        mapCenter: mapCenter,
+                        areaName: areaName,
+                        onOpenMyHits: { tab = .myHits },
+                        onOpenConnections: { showConnections = true },
+                        onSelectNearby: { openNearbyPreview($0) },
+                        onSeeMap: {
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                                paneDetent = .peek
+                            }
+                        },
+                        onPostAvailability: { openCreate(.play) },
+                        onRebook: { openCreate($0) },
+                        onOpenFinances: { showFinances = true }
+                    )
+                }
             }
         }
         .tint(Theme.accent)
     }
 
-    /// Create is a real destination: same map, card shows the form.
+    /// Best Nearby tap-through: center the marker and swap the home
+    /// sheet for the listing's compact preview.
+    private func openNearbyPreview(_ listing: MapListing) {
+        if let coordinate = listing.coordinate {
+            // Bias the center south so the marker sits in the map area
+            // that stays visible above the preview card.
+            mapRegion = MKCoordinateRegion(
+                center: .init(latitude: coordinate.latitude - 0.008,
+                              longitude: coordinate.longitude),
+                span: .init(latitudeDelta: 0.035, longitudeDelta: 0.035))
+            mapSeedTick += 1
+        }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+            exploreListingPreview = listing
+            if paneDetent == .full { paneDetent = .mid }
+        }
+    }
+
+    /// Dashboard CTAs jump straight into the composer for an intent.
+    private func openCreate(_ intent: CreateIntent) {
+        drafts[intent] = .prefilled(
+            intent: intent,
+            previous: drafts[intent],
+            court: nil,
+            center: mapCenter,
+            profile: app.profile
+        )
+        pendingCreateIntent = intent
+        tab = .create
+    }
+
+    private func geocodeArea() async {
+        guard areaName == nil else { return }
+        let location = CLLocation(latitude: mapCenter.latitude, longitude: mapCenter.longitude)
+        if let request = MKReverseGeocodingRequest(location: location),
+           let item = try? await request.mapItems.first {
+            areaName = item.addressRepresentations?.cityWithContext(.automatic)
+        }
+    }
+
+    /// Create is a real destination: same map, ONE card. The card asks
+    /// what to set up first (medium height, bar visible), then grows
+    /// into the tall summary composer (bar hidden, height locked) —
+    /// never straight into a long form, never a nested sheet.
     private var createTab: some View {
         ZStack {
             ExploreMapLayer(
@@ -168,20 +270,88 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
 
-            FloatingPane(detent: $paneDetent, onOverDrag: setBarHidden) {
-                CreateListingView(
-                    courts: courts,
-                    prefillCourt: createPrefillCourt,
-                    areaCenter: mapCenter,
-                    embedded: true,
-                    onClose: {
-                        createPrefillCourt = nil
-                        tab = lastCardTab
+            FloatingPane(detent: $paneDetent,
+                         tall: createIntent != nil,
+                         locked: createIntent != nil,
+                         fitted: createIntent != nil,
+                         onOverDrag: setBarHidden) {
+                if let intent = createIntent {
+                    CreateComposerView(
+                        draft: draftBinding(intent),
+                        courts: courts,
+                        matchingProviderCount: matchingProviderCount,
+                        onBack: {
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                                createIntent = nil
+                                paneDetent = .mid
+                            }
+                        },
+                        onViewOnMap: { listingId, coordinate in
+                            if let coordinate {
+                                mapRegion = MKCoordinateRegion(
+                                    center: coordinate,
+                                    span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05))
+                            }
+                            closeCreate(to: .explore)
+                            if let listingId {
+                                Task {
+                                    await load()
+                                    if let l = listings.first(where: { $0.id == listingId }) {
+                                        selectedListing = l
+                                    }
+                                }
+                            }
+                        },
+                        onDone: { closeCreate() },
+                        onViewRequest: { closeCreate(to: .myHits) }
+                    )
+                } else {
+                    CreateChooserCard { intent in
+                        startCreate(intent)
                     }
-                )
+                }
             }
         }
         .tint(Theme.accent)
+    }
+
+    /// Distinct real providers (coach/paid-hit listings by others) —
+    /// backs the service-request success copy. Never fabricated.
+    private var matchingProviderCount: Int {
+        let providers = listings
+            .filter { $0.ownerId != app.profile?.id && ($0.type == .lesson || $0.type == .paidHit) }
+            .map(\.ownerId)
+        return Set(providers).count
+    }
+
+    private func draftBinding(_ intent: CreateIntent) -> Binding<ListingDraft> {
+        Binding(
+            get: {
+                drafts[intent] ?? .defaults(
+                    intent: intent, center: mapCenter, profile: app.profile, now: .now)
+            },
+            set: { drafts[intent] = $0 }
+        )
+    }
+
+    private func startCreate(_ intent: CreateIntent) {
+        drafts[intent] = .prefilled(
+            intent: intent,
+            previous: drafts[intent],
+            court: createPrefillCourt,
+            center: mapCenter,
+            profile: app.profile
+        )
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+            createIntent = intent
+            paneDetent = .full
+        }
+    }
+
+    private func closeCreate(to target: AppTab? = nil) {
+        createPrefillCourt = nil
+        createIntent = nil
+        tab = target ?? lastCardTab
     }
 
     private var myHitsTab: some View {
@@ -435,10 +605,16 @@ enum PaneDetent: CaseIterable {
 
 struct FloatingPane<Content: View>: View {
     @Binding var detent: PaneDetent
-    /// Tall cards (search) rise nearly to the top of the safe area.
+    /// Tall cards (search, create composer) rise nearly to the top.
     var tall = false
     /// Native drag indicator (search sheet spec).
     var showsGrabber = false
+    /// Locked panes (create composer) keep one stable height — the
+    /// resize drag is disabled while content stays interactive.
+    var locked = false
+    /// Fitted panes hug their content: the card is only as tall as
+    /// what's inside it, bottom-anchored, no resize drag.
+    var fitted = false
     var onOverDrag: (Bool) -> Void = { _ in }
     @ViewBuilder let content: Content
 
@@ -446,8 +622,41 @@ struct FloatingPane<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var overDragging = false
 
+    private var cardShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
+    }
+
     var body: some View {
         GeometryReader { geo in
+            if fitted {
+                fittedCard(geo)
+            } else {
+                resizableCard(geo)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func fittedCard(_ geo: GeometryProxy) -> some View {
+        VStack(spacing: 0) {
+            content
+                .environment(\.panelExpanded, true)
+                .environment(\.paneOvershoot, 0)
+                .environment(\.paneUndershoot, 0)
+        }
+        .padding(.top, 14)
+        .frame(maxWidth: .infinity)
+        // fixedSize alone decides the height — a maxHeight frame would
+        // absorb the full proposal and defeat the hug.
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color(.systemBackground), in: cardShape)
+        .clipShape(cardShape)
+        .shadow(color: .black.opacity(0.13), radius: 16, y: -3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    private func resizableCard(_ geo: GeometryProxy) -> some View {
+        Group {
             let heights: [Detent: CGFloat] = [
                 .peek: 224,
                 .mid: geo.size.height * 0.56,
@@ -520,187 +729,188 @@ struct FloatingPane<Content: View>: View {
                                 overDragging = false
                                 onOverDrag(false)
                             }
-                        }
+                        },
+                    including: locked ? .subviews : .all
                 )
                 .animation(.spring(response: 0.42, dampingFraction: 0.86), value: detent)
                 .animation(.spring(response: 0.42, dampingFraction: 0.86), value: tall)
                 .animation(.interactiveSpring(response: 0.15, dampingFraction: 0.9), value: drag)
         }
-        .ignoresSafeArea(edges: .bottom)
     }
 }
 
 // MARK: - Dashboard (Explore pane content)
 
+/// The live overview: what needs attention, who's nearby, what's next.
+/// Flat sections on the white sheet — small-caps labels, faint
+/// separators, at most ONE glass CTA on screen at a time.
 struct DashboardContent: View {
     let profile: Profile?
+    let memberSince: Date?
     let hits: [MyHit]
     let requests: [MyRequest]
     let connections: [Connection]
     let listings: [MapListing]
+    let courts: [Court]
+    let mapCenter: CLLocationCoordinate2D
+    let areaName: String?
     let onOpenMyHits: () -> Void
     let onOpenConnections: () -> Void
-    let onSelectListing: (MapListing) -> Void
+    let onSelectNearby: (MapListing) -> Void
+    let onSeeMap: () -> Void
+    let onPostAvailability: () -> Void
+    let onRebook: (CreateIntent) -> Void
+    let onOpenFinances: () -> Void
 
     @Environment(\.panelExpanded) private var panelExpanded
 
-    private var othersListings: [MapListing] {
-        listings.filter { $0.ownerId != profile?.id }
-    }
+    // MARK: derived state
 
     private var firstName: String {
         (profile?.displayName ?? "there").split(separator: " ").first.map(String.init) ?? "there"
     }
-    private var scheduledToday: Int {
-        hits.filter { $0.status == .confirmed && Calendar.current.isDateInToday($0.startAt) }.count
+
+    /// Completed paid sessions as the provider — the honest "available".
+    private var earnedCents: Int {
+        hits.filter { $0.status == .completed && $0.myRole == "owner" }
+            .compactMap(\.priceCents).reduce(0, +)
     }
-    private var hitsThisMonth: Int {
-        hits.filter {
-            $0.status == .completed
-            && Calendar.current.isDate($0.startAt, equalTo: .now, toGranularity: .month)
-        }.count
+    /// Booked-but-not-played paid sessions — the honest "pending".
+    private var pendingCents: Int {
+        hits.filter { $0.status == .confirmed && $0.myRole == "owner" && $0.startAt > .now }
+            .compactMap(\.priceCents).reduce(0, +)
     }
-    private var earnedThisMonthCents: Int {
-        hits.filter {
-            $0.status == .completed
-            && $0.myRole == "owner"
-            && Calendar.current.isDate($0.startAt, equalTo: .now, toGranularity: .month)
-        }.compactMap(\.priceCents).reduce(0, +)
+
+    private var actionRequest: MyRequest? {
+        requests.first { $0.isIncoming && $0.isMyTurn } ?? requests.first { $0.isIncoming }
     }
     private var upNext: MyHit? {
         hits.filter { $0.status == .confirmed && $0.startAt > .now }
             .min { $0.startAt < $1.startAt }
     }
 
+    private func distanceMiles(_ l: MapListing) -> Double? {
+        guard let c = l.coordinate else { return nil }
+        return CLLocation(latitude: c.latitude, longitude: c.longitude)
+            .distance(from: CLLocation(latitude: mapCenter.latitude, longitude: mapCenter.longitude)) / 1609.34
+    }
+    private func isSimilarLevel(_ l: MapListing) -> Bool {
+        guard let mine = profile?.ntrp, let theirs = l.ownerNtrp else { return false }
+        return abs(mine - theirs) <= 0.5
+    }
+    /// Others' upcoming listings, strongest first: level fit, then
+    /// distance, then soonness.
+    private var bestNearby: [MapListing] {
+        listings
+            .filter { $0.ownerId != profile?.id && $0.windowEnd > .now }
+            .sorted { score($0) < score($1) }
+    }
+    private func score(_ l: MapListing) -> Double {
+        let levelGap: Double = if let mine = profile?.ntrp, let theirs = l.ownerNtrp {
+            abs(mine - theirs)
+        } else { 1.0 }
+        let miles = distanceMiles(l) ?? 8
+        let hoursAway = max(0, l.windowStart.timeIntervalSinceNow / 3600)
+        return levelGap * 2 + miles * 0.3 + hoursAway * 0.02
+    }
+
+    private var myActiveListing: MapListing? {
+        listings
+            .filter { $0.ownerId == profile?.id && $0.windowEnd > .now }
+            .min { $0.windowStart < $1.windowStart }
+    }
+    private var myListingRequestCount: Int {
+        guard let l = myActiveListing else { return 0 }
+        return requests.filter { $0.isIncoming && $0.listingId == l.id }.count
+    }
+    /// Compatible free-hit posters overlapping my listing's level band.
+    private var myListingMatchCount: Int {
+        guard let mine = myActiveListing else { return 0 }
+        return bestNearby.filter { other in
+            guard other.type == mine.type else { return false }
+            let lo = mine.levelMin ?? 1.0, hi = mine.levelMax ?? 7.0
+            guard let theirs = other.ownerNtrp else { return true }
+            return theirs >= lo - 0.01 && theirs <= hi + 0.01
+        }.count
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: .now) {
+        case ..<12: "Good morning"
+        case ..<17: "Good afternoon"
+        default: "Good evening"
+        }
+    }
+    private var area: String { areaName ?? "you" }
+    /// The support line surfaces the most useful live fact, never the date.
+    private var headerLine: String {
+        if let r = actionRequest {
+            return "\(r.otherName.split(separator: " ").first.map(String.init) ?? r.otherName)’s request is waiting on you"
+        }
+        if let next = upNext {
+            let day = Calendar.current.isDateInToday(next.startAt)
+                ? "today" : next.startAt.formatted(.dateTime.weekday(.wide)).lowercased()
+            return "You’re on court \(day) at \(next.startAt.formatted(date: .omitted, time: .shortened))"
+        }
+        let matches = bestNearby.count
+        if matches > 0 {
+            return "\(matches) strong match\(matches == 1 ? "" : "es") near \(area) today"
+        }
+        if let live = myActiveListing {
+            return "You’re live until \(live.windowEnd.formatted(date: .omitted, time: .shortened))"
+        }
+        return "Find your next session near \(area)"
+    }
+
+    // MARK: body
+
     var body: some View {
+        // One glass CTA max: the passport's zero state carries its own
+        // CTA and claims the slot; otherwise first empty section wins.
+        let hasEarnings = earnedCents > 0 || pendingCents > 0
+        let hasRecord = hits.contains { $0.status == .completed }
+        let nearbyTop = Array(bestNearby.prefix(3))
+        let nearbyCTA = nearbyTop.isEmpty && hasRecord
+        let availabilityCTA = myActiveListing == nil && !nearbyTop.isEmpty && hasRecord
+
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center) {
-                        Text("Welcome, \(firstName)")
-                            .font(.system(size: 27, weight: .bold))
-                        Spacer()
-                        ProfileAvatarMenu()
-                    }
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.bottom, 18)
+
+                // No meaningful earnings -> the Passport replaces the dead
+                // empty-earnings state as the top module. Providers with
+                // real money keep Earnings first; the Passport moves lower.
+                if hasEarnings {
+                    earningsSection
+                    sectionGap
+                } else {
+                    passportSection
+                    Spacer().frame(height: 26)
                 }
 
-                HStack(spacing: 10) {
-                    StatTile(value: "\(scheduledToday)", label: "Today", icon: "calendar")
-                    StatTile(value: "\(hitsThisMonth)", label: "Hits this month", icon: "tennisball.fill")
-                    if earnedThisMonthCents > 0 || profile?.offersPaidHits == true || profile?.offersLessons == true {
-                        StatTile(value: earnedThisMonthCents.asPrice, label: "Earned this month", icon: "banknote")
-                    } else {
-                        StatTile(value: "\(requests.count)", label: "Pending requests", icon: "envelope")
-                    }
+                if actionRequest != nil || upNext != nil {
+                    prioritySection
+                    sectionGap
                 }
 
-                if !requests.isEmpty {
-                    Button(action: onOpenMyHits) {
-                        HStack {
-                            Image(systemName: "envelope.badge.fill")
-                                .foregroundStyle(Theme.accent)
-                            Text("\(requests.count) request\(requests.count == 1 ? "" : "s") waiting")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(14)
-                        .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
-                    }
-                }
+                nearbySection(nearbyTop, withCTA: nearbyCTA)
+                sectionGap
 
-                if let next = upNext {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Up next").font(.headline)
-                        Button(action: onOpenMyHits) {
-                            HStack(spacing: 12) {
-                                TypeBadge(type: next.type)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(next.otherName)")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("\(next.startAt, format: .dateTime.weekday().hour().minute()) · \(next.courtName)")
-                                        .font(.caption)
-                                        .foregroundStyle(Color(.secondaryLabel))
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(14)
-                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
-                        }
-                    }
+                availabilitySection(withCTA: availabilityCTA)
+
+                if hasEarnings {
+                    Spacer().frame(height: 26)
+                    passportSection
                 }
 
                 if !connections.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Connections").font(.headline)
-                            Spacer()
-                            Button("See all", action: onOpenConnections)
-                                .font(.subheadline)
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
-                                ForEach(connections) { c in
-                                    VStack(spacing: 4) {
-                                        Circle()
-                                            .fill(Theme.accent.opacity(0.15))
-                                            .frame(width: 52, height: 52)
-                                            .overlay(
-                                                Text(String(c.displayName.prefix(1)))
-                                                    .font(.headline)
-                                                    .foregroundStyle(Theme.accent)
-                                            )
-                                        Text(c.displayName.split(separator: " ").first.map(String.init) ?? "")
-                                            .font(.caption2)
-                                            .foregroundStyle(Color(.secondaryLabel))
-                                    }
-                                    .onTapGesture(perform: onOpenConnections)
-                                }
-                            }
-                        }
+                    if hasEarnings {
+                        Spacer().frame(height: 26)
+                    } else {
+                        sectionGap
                     }
-                }
-
-                if !othersListings.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Available nearby").font(.headline)
-                        ForEach(othersListings) { l in
-                            Button { onSelectListing(l) } label: {
-                                HStack(spacing: 12) {
-                                    TypeBadge(type: l.type)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(l.ownerName)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                        Text("\(l.windowStart, format: .dateTime.weekday().hour().minute()) · \(l.courtName ?? "Flexible area")")
-                                            .font(.caption)
-                                            .foregroundStyle(Color(.secondaryLabel))
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                    if let p = l.priceCents {
-                                        Text(p.asPrice)
-                                            .font(.subheadline.bold())
-                                            .monospacedDigit()
-                                            .foregroundStyle(.primary)
-                                    }
-                                }
-                                .padding(12)
-                                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
-                            }
-                        }
-                    }
+                    playAgainSection
                 }
             }
             .padding(.horizontal, 20)
@@ -710,33 +920,457 @@ struct DashboardContent: View {
         .scrollIndicators(.hidden)
         .scrollDisabled(!panelExpanded)
     }
+
+    private var passportSection: some View {
+        PassportSection(
+            profile: profile,
+            hits: hits,
+            courts: courts,
+            memberSince: memberSince,
+            onFindSomeone: onPostAvailability
+        )
+    }
+
+    private var sectionGap: some View {
+        Divider().opacity(0.6).padding(.vertical, 17)
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color(.secondaryLabel))
+            .kerning(0.5)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center) {
+                Text("\(greeting), \(firstName)")
+                    .font(.system(size: 27, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                ProfileAvatarMenu()
+            }
+            Text(headerLine)
+                .font(.subheadline)
+                .foregroundStyle(Color(.secondaryLabel))
+        }
+    }
+
+    // MARK: earnings
+
+    /// Only rendered when real money exists — the empty earnings
+    /// state is the Passport's job now.
+    private var earningsSection: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            sectionLabel("EARNINGS")
+            Button(action: onOpenFinances) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(earnedCents.asPrice) available")
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                    Text(pendingCents > 0
+                         ? "\(pendingCents.asPrice) pending · Payouts arrive after launch"
+                         : "Payouts arrive after launch")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button("Withdraw", action: onOpenFinances)
+                .font(.subheadline.weight(.semibold))
+                .tint(Theme.accent)
+                .padding(.top, 2)
+        }
+    }
+
+    // MARK: priority
+
+    @ViewBuilder
+    private var prioritySection: some View {
+        if let r = actionRequest {
+            Button(action: onOpenMyHits) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("\(r.otherName.split(separator: " ").first.map(String.init) ?? r.otherName) wants to play")
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
+                    Text("\(r.listingType.label) · \(dayWord(r.proposedStart)) at \(r.proposedStart.formatted(date: .omitted, time: .shortened))")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                    Text([r.proposedCourtName,
+                          similarLevelWord(r.otherNtrp)].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                    Text("View request")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.top, 5)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else if let next = upNext {
+            Button(action: onOpenMyHits) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Next up")
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
+                    Text("\(next.type == .lesson ? "Lesson" : "Hit") with \(next.otherName.split(separator: " ").first.map(String.init) ?? next.otherName)")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text("\(dayWord(next.startAt)) · \(next.startAt.formatted(date: .omitted, time: .shortened)) · \(next.courtName)")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                    Text("View session")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.top, 5)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func dayWord(_ d: Date) -> String {
+        if Calendar.current.isDateInToday(d) { return "Today" }
+        if Calendar.current.isDateInTomorrow(d) { return "Tomorrow" }
+        return d.formatted(.dateTime.weekday(.abbreviated))
+    }
+    private func similarLevelWord(_ ntrp: Double?) -> String? {
+        guard let mine = profile?.ntrp, let ntrp else { return nil }
+        return abs(mine - ntrp) <= 0.5 ? "Similar level" : nil
+    }
+
+    // MARK: best nearby
+
+    @ViewBuilder
+    private func nearbySection(_ top: [MapListing], withCTA: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                sectionLabel("BEST NEARBY")
+                Spacer()
+                if !top.isEmpty {
+                    Button("See map", action: onSeeMap)
+                        .font(.subheadline)
+                        .tint(Theme.accent)
+                }
+            }
+            .padding(.bottom, 4)
+
+            if top.isEmpty {
+                Text("Nothing exact nearby yet")
+                    .font(.body.weight(.semibold))
+                Text("Post your availability and we’ll notify you when a good match appears.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color(.secondaryLabel))
+                    .padding(.top, 3)
+                if withCTA {
+                    GlassCTA(title: "Post availability", action: onPostAvailability)
+                        .padding(.top, 9)
+                }
+            } else {
+                ForEach(top) { l in
+                    nearbyRow(l)
+                    if l.id != top.last?.id {
+                        Divider().opacity(0.6).padding(.leading, 56)
+                    }
+                }
+            }
+        }
+    }
+
+    private func nearbyRow(_ l: MapListing) -> some View {
+        Button { onSelectNearby(l) } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(Theme.accent.opacity(0.14))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Text(String(l.ownerName.prefix(1)))
+                            .font(.headline)
+                            .foregroundStyle(Theme.accent)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(l.ownerName) · \(l.type == .lesson ? "Coach" : (l.ownerNtrp?.asNtrp ?? "—"))")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("\(friendlyType(l.type)) · \(dayWord(l.windowStart)), \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))")
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .lineLimit(1)
+                    Text(nearbyMetaLine(l))
+                        .font(.subheadline)
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.tertiaryLabel))
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func friendlyType(_ t: ListingType) -> String {
+        switch t {
+        case .freeHit: "Free hit"
+        case .paidHit: "Paid hit"
+        case .lesson: "Private lesson"
+        }
+    }
+    private func nearbyMetaLine(_ l: MapListing) -> String {
+        var parts: [String] = []
+        if let p = l.priceCents { parts.append(p.asPrice) }
+        if let mi = distanceMiles(l) { parts.append(String(format: "%.1f mi", mi)) }
+        if isSimilarLevel(l) { parts.append("Similar level") }
+        return parts.isEmpty ? friendlyType(l.type) : parts.joined(separator: " · ")
+    }
+
+    // MARK: availability
+
+    @ViewBuilder
+    private func availabilitySection(withCTA: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            sectionLabel("YOUR AVAILABILITY")
+            if let mine = myActiveListing {
+                Button(action: onOpenMyHits) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(friendlyType(mine.type)) · \(liveLine(mine))")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(availabilityPlaceLine(mine))
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.secondaryLabel))
+                        if myListingMatchCount > 0 || myListingRequestCount > 0 {
+                            Text([
+                                myListingMatchCount > 0
+                                    ? "\(myListingMatchCount) match\(myListingMatchCount == 1 ? "" : "es")" : nil,
+                                myListingRequestCount > 0
+                                    ? "\(myListingRequestCount) request\(myListingRequestCount == 1 ? "" : "s")" : nil,
+                            ].compactMap { $0 }.joined(separator: " · "))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                                .padding(.top, 2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("You’re not visible yet")
+                    .font(.body.weight(.semibold))
+                Text("Post a time window and appear to matching players nearby.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color(.secondaryLabel))
+                if withCTA {
+                    GlassCTA(title: "Post availability", action: onPostAvailability)
+                        .padding(.top, 6)
+                } else {
+                    Button("Post availability", action: onPostAvailability)
+                        .font(.subheadline.weight(.semibold))
+                        .tint(Theme.accent)
+                        .padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    private func liveLine(_ l: MapListing) -> String {
+        let end = l.windowEnd.formatted(date: .omitted, time: .shortened)
+        if l.windowStart <= .now {
+            return "Live until \(end)"
+        }
+        return "\(dayWord(l.windowStart)) \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(end)"
+    }
+    private func availabilityPlaceLine(_ l: MapListing) -> String {
+        var parts: [String] = []
+        parts.append(l.courtName ?? areaName ?? "Nearby area")
+        if let lo = l.levelMin, let hi = l.levelMax {
+            parts.append("Players rated \(lo.asNtrp)–\(hi.asNtrp)")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: play again
+
+    private var playAgainSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                sectionLabel("PLAY AGAIN")
+                Spacer()
+                Button("See all", action: onOpenConnections)
+                    .font(.subheadline)
+                    .tint(Theme.accent)
+            }
+            .padding(.bottom, 4)
+
+            ForEach(connections.prefix(3)) { c in
+                let coachLike = c.sessionTypes.contains(.lesson) || c.sessionTypes.contains(.paidHit)
+                HStack(spacing: 12) {
+                    Button(action: onOpenConnections) {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(Theme.accent.opacity(0.14))
+                                .frame(width: 44, height: 44)
+                                .overlay(
+                                    Text(String(c.displayName.prefix(1)))
+                                        .font(.headline)
+                                        .foregroundStyle(Theme.accent)
+                                )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(c.displayName.split(separator: " ").first.map(String.init) ?? c.displayName) · \(c.sessionTypes.contains(.lesson) ? "Coach" : (c.ntrp?.asNtrp ?? "—"))")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(c.completedSessions > 1
+                                     ? "\(c.completedSessions) sessions together"
+                                     : "Last played \(c.lastSessionAt.formatted(.relative(presentation: .named)))")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color(.secondaryLabel))
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button(coachLike ? "Book again" : "Play again") {
+                        onRebook(coachLike ? .findCoach : .play)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .tint(Theme.accent)
+                }
+                .padding(.vertical, 10)
+                if c.id != connections.prefix(3).last?.id {
+                    Divider().opacity(0.6).padding(.leading, 56)
+                }
+            }
+        }
+    }
 }
 
-struct StatTile: View {
-    let value: String
-    let label: String
-    let icon: String
+/// Restrained Liquid Glass capsule for the single dashboard CTA.
+struct GlassCTA: View {
+    let title: String
+    let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: icon)
-                .font(.caption)
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-            Text(value)
-                .font(.title3.weight(.bold))
-                .monospacedDigit()
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(Color(.secondaryLabel))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 18)
+                .frame(height: 40)
+                .glass(in: Capsule())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Compact listing preview (replaces the home sheet on tap)
+
+struct ListingPreviewCard: View {
+    let listing: MapListing
+    let courts: [Court]
+    let onOpenDetails: () -> Void
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to overview")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(listing.ownerName)
+                        .font(.title3.bold())
+                        .lineLimit(1)
+                    HStack(spacing: 8) {
+                        TypeBadge(type: listing.type)
+                            .fixedSize()
+                        if let ntrp = listing.ownerNtrp {
+                            Text("NTRP \(ntrp.asNtrp)")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color(.secondaryLabel))
+                        }
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(priceLabel(type: listing.type, priceCents: listing.priceCents))
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                Label {
+                    Text("\(listing.windowStart.formatted(.dateTime.weekday(.wide).hour().minute())) – \(listing.windowEnd.formatted(date: .omitted, time: .shortened))")
+                } icon: {
+                    Image(systemName: "clock")
+                }
+                Label {
+                    Text(placeLine)
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse")
+                }
+                if let lo = listing.levelMin, let hi = listing.levelMax {
+                    Label {
+                        Text("Players rated \(lo.asNtrp)–\(hi.asNtrp)")
+                    } icon: {
+                        Image(systemName: "figure.tennis")
+                    }
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color(.secondaryLabel))
+            .padding(.top, 16)
+
+            if let d = listing.description {
+                Text(d)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .padding(.top, 12)
+            }
+
+            Button(action: onOpenDetails) {
+                Text("View full listing")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .padding(.top, 18)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private var placeLine: String {
+        if let name = listing.courtName { return name }
+        if let r = listing.areaRadiusM {
+            return "Flexible area · ~\(String(format: "%.0f", Double(r) / 1609.34)) mi radius"
+        }
+        return "Flexible area"
     }
 }
 
@@ -1033,7 +1667,8 @@ struct SearchCard: View {
             title: l.ownerName,
             meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
             meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
-            price: l.priceCents
+            price: l.priceCents,
+            type: l.type
         ) { onListing(l) }
     }
 
@@ -1060,7 +1695,8 @@ struct SearchCard: View {
                         title: l.ownerName,
                         meta1: "NTRP \(l.ownerNtrp?.asNtrp ?? "—") · \(l.courtName ?? "Flexible area")",
                         meta2: "Available \(l.windowStart.formatted(date: .omitted, time: .shortened))–\(l.windowEnd.formatted(date: .omitted, time: .shortened))",
-                        price: l.priceCents
+                        price: l.priceCents,
+                        type: l.type
                     ) { onListing(l) }
                     if l.id != matchedPlayers.last?.id { resultDivider }
                 }
@@ -1075,7 +1711,8 @@ struct SearchCard: View {
                         title: l.description ?? "\(l.type.label) with \(l.ownerName)",
                         meta1: "\(l.windowStart.formatted(.dateTime.weekday(.wide).hour().minute())) · \(l.courtName ?? "Flexible area")",
                         meta2: levelLine(l),
-                        price: l.priceCents
+                        price: l.priceCents,
+                        type: l.type
                     ) { onListing(l) }
                     if l.id != matchedListings.last?.id { resultDivider }
                 }
@@ -1095,12 +1732,12 @@ struct SearchCard: View {
     private func levelLine(_ l: MapListing) -> String {
         var parts: [String] = []
         if let lo = l.levelMin, let hi = l.levelMax { parts.append("NTRP \(lo.asNtrp)–\(hi.asNtrp)") }
-        parts.append(l.priceCents == nil ? "Free" : l.type.label)
+        parts.append(l.priceCents == nil && l.type == .freeHit ? "Free" : l.type.label)
         return parts.joined(separator: " · ")
     }
 
     private func resultRow(avatarInitial: String, title: String, meta1: String,
-                           meta2: String?, price: Int?,
+                           meta2: String?, price: Int?, type: ListingType = .freeHit,
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
@@ -1134,7 +1771,7 @@ struct SearchCard: View {
                         .font(.body.weight(.semibold))
                         .monospacedDigit()
                 } else {
-                    Text("Free")
+                    Text(type == .freeHit ? "Free" : "Quote")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color(.secondaryLabel))
                 }
