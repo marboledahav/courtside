@@ -21,10 +21,14 @@ struct RootView: View {
 
     var body: some View {
         #if DEBUG
-        switch ProcessInfo.processInfo.environment["PROBE"] {
-        case "1": ProbeView()
-        case "2": UIKitProbeView().ignoresSafeArea()
-        default: appBody
+        if ProcessInfo.processInfo.environment["REVIEW_GALLERY"] == "1" {
+            ReviewGalleryView()
+        } else {
+            switch ProcessInfo.processInfo.environment["PROBE"] {
+            case "1": ProbeView()
+            case "2": UIKitProbeView().ignoresSafeArea()
+            default: appBody
+            }
         }
         #else
         appBody
@@ -37,10 +41,29 @@ struct RootView: View {
                 ProgressView()
             } else if app.session == nil {
                 AuthView()
+            } else if let profile = app.profile, showOnboarding(profile) {
+                OnboardingView(profile: profile)
             } else {
-                HomeView()
+                HomeView(initialCenter: app.profile?.areaCenter)
                     .tint(Theme.accent)
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: app.profile?.onboardingComplete)
+    }
+
+    /// New accounts build their Droma before touching Explore. The local
+    /// flag backstops the DB one so an offline completion never loops
+    /// someone back into onboarding.
+    private func showOnboarding(_ profile: Profile) -> Bool {
+        if app.onboardingJustCompleted { return false }
+        #if DEBUG
+        switch ProcessInfo.processInfo.environment["ONBOARD"] {
+        case "1": return true
+        case "0": return false
+        default: break
+        }
+        #endif
+        return !profile.onboardingComplete
+            && !OnboardingStore.isLocallyComplete(userId: profile.id)
     }
 }

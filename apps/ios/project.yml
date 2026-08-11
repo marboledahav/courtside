@@ -36,6 +36,10 @@ targets:
       path: Courtside/Info.plist
       properties:
         CFBundleDisplayName: droma
+        # Surface the real version in Settings > About (XcodeGen's
+        # generated plist omits these unless declared).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         # Cloud Supabase, injected from the Release xcconfig (empty in
         # Debug, where Config.swift hardcodes localhost).
@@ -45,6 +49,12 @@ targets:
         # development. Remote traffic still requires https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Onboarding "Use my location": resolves to a ZIP and discards
+        # the fix — the exact location is never stored or shown.
+        NSLocationWhenInUseUsageDescription: >-
+          Droma uses your approximate location once to suggest the ZIP code
+          at the center of your playing area. Your exact location is never
+          shown to other players.
         # No custom/proprietary encryption: skips the export-compliance
         # prompt on every TestFlight upload.
         ITSAppUsesNonExemptEncryption: false

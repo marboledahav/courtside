@@ -44,6 +44,18 @@ struct HomeView: View {
         span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)
     )
 
+    /// Seeded from onboarding's playing area so the Explore map mounts
+    /// already framed on it — no first-frame re-seed jump during the
+    /// onboarding-to-Explore handoff.
+    init(initialCenter: CLLocationCoordinate2D? = nil) {
+        if let center = initialCenter {
+            _mapCenter = State(initialValue: center)
+            _mapRegion = State(initialValue: MKCoordinateRegion(
+                center: center,
+                span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)))
+        }
+    }
+
     @State private var selectedCourt: Court?
     @State private var selectedListing: MapListing?
     /// ONE card height shared by every tab's pane — tab switches keep the
@@ -70,7 +82,6 @@ struct HomeView: View {
     @State private var mapSeedTick = 0
     /// Reverse-geocoded name for the current map area ("Santa Monica").
     @State private var areaName: String?
-    @State private var showFinances = false
     @State private var error: String?
 
     /// Flighty-style over-drag choreography: pulling the pane below its
@@ -81,6 +92,18 @@ struct HomeView: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
             hideBar = hidden
         }
+    }
+
+    /// Court page overlay: the bar slides away with the card and
+    /// returns when the page closes.
+    private func openCourt(_ court: Court) {
+        selectedCourt = court
+        setBarHidden(true)
+    }
+
+    private func closeCourt() {
+        selectedCourt = nil
+        setBarHidden(false)
     }
 
     var body: some View {
@@ -131,19 +154,39 @@ struct HomeView: View {
             }
         }
         .task {
+            // Land on the playing area the user built in onboarding, not
+            // the hardcoded default. Label comes free from the profile.
+            if let profile = app.profile, let center = profile.areaCenter {
+                mapCenter = center
+                mapRegion = MKCoordinateRegion(
+                    center: center,
+                    span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09))
+                mapSeedTick += 1
+                if areaName == nil { areaName = profile.homeAreaLabel }
+            }
             await load()
             await geocodeArea()
         }
         .onChange(of: app.refreshTick) { Task { await load() } }
-        .sheet(isPresented: $showFinances) { FinancesSheet() }
-        .sheet(item: $selectedCourt) { court in
-            CourtDetailSheet(court: court, allListings: listings) {
-                selectedCourt = nil
-                createPrefillCourt = court
-                tab = .create
+        .overlay {
+            // Court page: floating preview card that grows into a full
+            // page — a custom overlay so it can cover the tab bar and
+            // expand edge-to-edge (no sheet chrome).
+            if let court = selectedCourt {
+                CourtPageOverlay(
+                    court: court,
+                    allListings: listings,
+                    onClose: closeCourt,
+                    onPostHere: {
+                        closeCourt()
+                        createPrefillCourt = court
+                        tab = .create
+                    }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .presentationDetents([.height(340), .large])
         }
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: selectedCourt)
         .sheet(item: $selectedListing) { listing in
             ListingDetailSheet(listing: listing, courts: courts)
                 .presentationDetents([.height(440), .large])
@@ -165,7 +208,7 @@ struct HomeView: View {
                 region: $mapRegion,
                 mapCenter: $mapCenter,
                 seedTick: mapSeedTick,
-                onSelectCourt: { selectedCourt = $0 },
+                onSelectCourt: openCourt,
                 onSelectListing: { selectedListing = $0 }
             )
             .ignoresSafeArea()
@@ -205,7 +248,7 @@ struct HomeView: View {
                         },
                         onPostAvailability: { openCreate(.play) },
                         onRebook: { openCreate($0) },
-                        onOpenFinances: { showFinances = true }
+                        onOfferSession: { openCreate(.offer) }
                     )
                 }
             }
@@ -265,7 +308,7 @@ struct HomeView: View {
                 listings: listings,
                 region: $mapRegion,
                 mapCenter: $mapCenter,
-                onSelectCourt: { selectedCourt = $0 },
+                onSelectCourt: openCourt,
                 onSelectListing: { selectedListing = $0 }
             )
             .ignoresSafeArea()
@@ -362,7 +405,7 @@ struct HomeView: View {
                 listings: listings,
                 region: $mapRegion,
                 mapCenter: $mapCenter,
-                onSelectCourt: { selectedCourt = $0 },
+                onSelectCourt: openCourt,
                 onSelectListing: { selectedListing = $0 }
             )
             .ignoresSafeArea()
@@ -388,7 +431,7 @@ struct HomeView: View {
                 listings: listings,
                 region: $mapRegion,
                 mapCenter: $mapCenter,
-                onSelectCourt: { selectedCourt = $0 },
+                onSelectCourt: openCourt,
                 onSelectListing: { selectedListing = $0 }
             )
             .ignoresSafeArea()
@@ -401,7 +444,7 @@ struct HomeView: View {
                 SearchCard(
                     courts: courts,
                     listings: listings,
-                    onCourt: { tab = .explore; selectedCourt = $0 },
+                    onCourt: { tab = .explore; openCourt($0) },
                     onListing: { tab = .explore; selectedListing = $0 },
                     onClose: { tab = lastCardTab },
                     onPostRequest: { tab = .create }
@@ -502,34 +545,6 @@ struct FinancesSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Manage Finances")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .tint(Theme.accent)
-    }
-}
-
-struct SettingsSheet: View {
-    @Environment(AppState.self) private var app
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    LabeledContent("Version") { Text("0.1.0") }
-                }
-                Section {
-                    Button("Sign out", role: .destructive) {
-                        Task { await app.signOut() }
-                    }
-                }
-            }
-            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -760,7 +775,7 @@ struct DashboardContent: View {
     let onSeeMap: () -> Void
     let onPostAvailability: () -> Void
     let onRebook: (CreateIntent) -> Void
-    let onOpenFinances: () -> Void
+    let onOfferSession: () -> Void
 
     @Environment(\.panelExpanded) private var panelExpanded
 
@@ -784,6 +799,13 @@ struct DashboardContent: View {
     private var pendingCents: Int {
         hits.filter { $0.status == .confirmed && $0.myRole == "owner" && $0.startAt > .now }
             .compactMap(\.priceCents).reduce(0, +)
+    }
+    /// Provider = the onboarding "I may offer paid sessions" answer
+    /// (it sets both flags) or either toggle enabled later in settings.
+    /// Real money always qualifies on its own — earnings never hide.
+    private var showsEarningsTile: Bool {
+        profile?.offersPaidHits == true || profile?.offersLessons == true
+            || earnedCents > 0 || pendingCents > 0
     }
 
     private var actionRequest: MyRequest? {
@@ -870,29 +892,25 @@ struct DashboardContent: View {
     // MARK: body
 
     var body: some View {
-        // One glass CTA max: the passport's zero state carries its own
-        // CTA and claims the slot; otherwise first empty section wins.
-        let hasEarnings = earnedCents > 0 || pendingCents > 0
-        let hasRecord = hits.contains { $0.status == .completed }
+        // One glass CTA max: first empty section wins.
         let nearbyTop = Array(bestNearby.prefix(3))
-        let nearbyCTA = nearbyTop.isEmpty && hasRecord
-        let availabilityCTA = myActiveListing == nil && !nearbyTop.isEmpty && hasRecord
+        let nearbyCTA = nearbyTop.isEmpty
+        let availabilityCTA = myActiveListing == nil && !nearbyTop.isEmpty
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .padding(.bottom, 18)
 
-                // No meaningful earnings -> the Passport replaces the dead
-                // empty-earnings state as the top module. Providers with
-                // real money keep Earnings first; the Passport moves lower.
-                if hasEarnings {
-                    earningsSection
-                    sectionGap
-                } else {
-                    passportSection
-                    Spacer().frame(height: 26)
+                // The Passport leads the sheet; providers stack the blue
+                // Earnings tile directly under it so the two dark cards
+                // read as a set.
+                passportSection
+                if showsEarningsTile {
+                    Spacer().frame(height: 12)
+                    earningsTile
                 }
+                Spacer().frame(height: 26)
 
                 if actionRequest != nil || upNext != nil {
                     prioritySection
@@ -904,17 +922,8 @@ struct DashboardContent: View {
 
                 availabilitySection(withCTA: availabilityCTA)
 
-                if hasEarnings {
-                    Spacer().frame(height: 26)
-                    passportSection
-                }
-
                 if !connections.isEmpty {
-                    if hasEarnings {
-                        Spacer().frame(height: 26)
-                    } else {
-                        sectionGap
-                    }
+                    sectionGap
                     playAgainSection
                 }
             }
@@ -939,8 +948,7 @@ struct DashboardContent: View {
             profile: profile,
             hits: hits,
             courts: courts,
-            memberSince: memberSince,
-            onFindSomeone: onPostAvailability
+            memberSince: memberSince
         )
     }
 
@@ -973,32 +981,10 @@ struct DashboardContent: View {
 
     // MARK: earnings
 
-    /// Only rendered when real money exists — the empty earnings
-    /// state is the Passport's job now.
-    private var earningsSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            sectionLabel("EARNINGS")
-            Button(action: onOpenFinances) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(earnedCents.asPrice) available")
-                        .font(.title3.weight(.bold))
-                        .monospacedDigit()
-                        .foregroundStyle(.primary)
-                    Text(pendingCents > 0
-                         ? "\(pendingCents.asPrice) pending · Payouts arrive after launch"
-                         : "Payouts arrive after launch")
-                        .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button("Withdraw", action: onOpenFinances)
-                .font(.subheadline.weight(.semibold))
-                .tint(Theme.accent)
-                .padding(.top, 2)
-        }
+    /// The blue money pass stacked under the Passport — the whole
+    /// card is the action; it zooms into the full Earnings page.
+    private var earningsTile: some View {
+        EarningsSection(hits: hits, onOfferSession: onOfferSession)
     }
 
     // MARK: priority

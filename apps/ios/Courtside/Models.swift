@@ -57,7 +57,7 @@ enum SessionStatus: String, Codable {
 
 // MARK: - Rows
 
-struct Profile: Codable, Identifiable {
+struct Profile: Codable, Identifiable, Equatable {
     let id: UUID
     var displayName: String
     var avatarUrl: String?
@@ -71,6 +71,20 @@ struct Profile: Codable, Identifiable {
     var offersLessons: Bool
     var paidHitRateCents: Int?
     var lessonRateCents: Int?
+    // Onboarding: playing area is a ZIP centroid, never a device location.
+    var postalCode: String?
+    var areaCenterLat: Double?
+    var areaCenterLng: Double?
+    var ratingSystem: String?      // "usta" | "utr"
+    var ratingValue: Double?
+    var ratingUnknown: Bool
+    var notifyMatches: Bool
+    var onboardingComplete: Bool
+
+    var areaCenter: CLLocationCoordinate2D? {
+        guard let areaCenterLat, let areaCenterLng else { return nil }
+        return .init(latitude: areaCenterLat, longitude: areaCenterLng)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -85,6 +99,14 @@ struct Profile: Codable, Identifiable {
         case offersLessons = "offers_lessons"
         case paidHitRateCents = "paid_hit_rate_cents"
         case lessonRateCents = "lesson_rate_cents"
+        case postalCode = "postal_code"
+        case areaCenterLat = "area_center_lat"
+        case areaCenterLng = "area_center_lng"
+        case ratingSystem = "rating_system"
+        case ratingValue = "rating_value"
+        case ratingUnknown = "rating_unknown"
+        case notifyMatches = "notify_matches"
+        case onboardingComplete = "onboarding_complete"
     }
 }
 

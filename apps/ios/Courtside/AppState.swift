@@ -8,6 +8,10 @@ final class AppState {
     var profile: Profile?
     var bootstrapped = false
 
+    /// Set when onboarding finishes in this session — lets the root
+    /// gate flip immediately (and overrides the DEBUG ONBOARD=1 hook).
+    var onboardingJustCompleted = false
+
     /// Bumped after any successful write so open screens know to reload.
     var refreshTick = 0
 

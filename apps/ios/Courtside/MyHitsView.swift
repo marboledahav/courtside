@@ -5,6 +5,7 @@ import SwiftUI
 struct MyHitsContent: View {
     @Environment(AppState.self) private var app
     @Environment(\.panelExpanded) private var panelExpanded
+    @Environment(\.reviewRepository) private var reviewRepo
     var embedded = false
     var onCreate: (() -> Void)? = nil
     var onSearch: (() -> Void)? = nil
@@ -13,6 +14,9 @@ struct MyHitsContent: View {
     @State private var hits: [MyHit] = []
     @State private var counterTarget: MyRequest?
     @State private var error: String?
+    @State private var reviewPrompts: [UUID: ReviewPrompt] = [:]
+    @State private var reviewTarget: ReviewPrompt?
+    @State private var bookAgainCoach: UUID?
 
     private var today: [MyHit] {
         hits.filter { $0.status == .confirmed && Calendar.current.isDateInToday($0.startAt) }
@@ -57,6 +61,15 @@ struct MyHitsContent: View {
             }
             .presentationDetents([.height(340)])
         }
+        .sheet(item: $reviewTarget) { prompt in
+            PostSessionReviewFlow(sessionId: prompt.sessionId) {
+                bookAgainCoach = prompt.coachId
+            }
+            .presentationDetents([.large])
+        }
+        .sheet(item: $bookAgainCoach) { coachId in
+            CoachProfileView(coachId: coachId)
+        }
         .alert("Something went wrong", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
@@ -96,8 +109,10 @@ struct MyHitsContent: View {
             Section(title) {
                 ForEach(items) { hit in
                     HitRow(hit: hit,
+                           reviewPrompt: reviewPrompts[hit.id],
                            onComplete: { act { try await Api.completeSession(hit.id) } },
-                           onCancel: { act { try await Api.cancelSession(hit.id) } })
+                           onCancel: { act { try await Api.cancelSession(hit.id) } },
+                           onReview: { reviewTarget = reviewPrompts[hit.id] })
                 }
             }
         }
@@ -165,6 +180,11 @@ struct MyHitsContent: View {
             hits = try await h
         } catch {
             self.error = friendlyError(error)
+        }
+        // Review prompts are additive — a failure here never blocks
+        // the schedule itself.
+        if let prompts = try? await reviewRepo.prompts() {
+            reviewPrompts = Dictionary(uniqueKeysWithValues: prompts.map { ($0.sessionId, $0) })
         }
     }
 }
@@ -278,8 +298,19 @@ struct RequestRow: View {
 
 struct HitRow: View {
     let hit: MyHit
+    var reviewPrompt: ReviewPrompt? = nil
     let onComplete: () -> Void
     let onCancel: () -> Void
+    var onReview: (() -> Void)? = nil
+
+    /// The review CTA replaces "Mark completed" for ended provider
+    /// sessions — the outcome step confirms what happened first and
+    /// completes the session as a side effect.
+    private var showReviewCTA: Bool {
+        guard let p = reviewPrompt, onReview != nil else { return false }
+        return !p.reviewSubmitted && p.windowOpen
+            && p.outcome != .didNotHappen && p.outcome != .needsHelp
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -302,7 +333,32 @@ struct HitRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if hit.status == .confirmed {
+            if showReviewCTA {
+                VStack(alignment: .leading, spacing: 6) {
+                    if hit.status == .confirmed {
+                        Text("How did it go? Tell us what happened before leaving a review.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button(hit.status == .confirmed ? "Review session" : "Review coach") {
+                        onReview?()
+                    }
+                    .buttonStyle(.borderedProminent).tint(Theme.accent)
+                    .font(.footnote.weight(.semibold))
+                }
+                .padding(.top, 2)
+            } else if let p = reviewPrompt, p.reviewSubmitted {
+                Label(p.reviewStatus == .pendingModeration
+                      ? "Review submitted — it will appear after a quick review"
+                      : "Reviewed",
+                      systemImage: "checkmark.seal.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+            } else if let p = reviewPrompt, !p.windowOpen, !p.reviewSubmitted {
+                Text("Review period ended")
+                    .font(.caption)
+                    .foregroundStyle(Color(.tertiaryLabel))
+            } else if hit.status == .confirmed {
                 if hit.startAt <= .now {
                     Button("Mark completed", action: onComplete)
                         .buttonStyle(.borderedProminent).tint(Theme.accent)

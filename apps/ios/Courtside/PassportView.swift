@@ -99,8 +99,6 @@ struct PassportSection: View {
     let hits: [MyHit]
     let courts: [Court]
     let memberSince: Date?
-    /// Zero-state CTA — routes into the play composer.
-    let onFindSomeone: () -> Void
 
     @State private var showPage = false
     @Namespace private var zoom
@@ -111,8 +109,7 @@ struct PassportSection: View {
         } label: {
             PassportCard(
                 stats: PassportStats(hits: hits),
-                memberSince: memberSince,
-                onFindSomeone: onFindSomeone
+                memberSince: memberSince
             )
         }
         .buttonStyle(PassportPressStyle())
@@ -144,7 +141,6 @@ private struct PassportPressStyle: ButtonStyle {
 struct PassportCard: View {
     let stats: PassportStats
     let memberSince: Date?
-    let onFindSomeone: () -> Void
 
     private var started: Bool { stats.sessions > 0 }
 
@@ -166,34 +162,14 @@ struct PassportCard: View {
                 seal
             }
 
-            if started {
-                Spacer(minLength: 24)
-                statGrid
-            } else {
-                Spacer(minLength: 26)
-                Text("Your \(passportBrand) Passport starts here")
-                    .font(.title3.bold())
-                    .foregroundStyle(.white)
-                Text("Complete your first session to begin building your record.")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.62))
-                    .padding(.top, 5)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 18)
-                Button(action: onFindSomeone) {
-                    Text("Find someone to play")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Ink.bottom)
-                        .padding(.horizontal, 16)
-                        .frame(height: 36)
-                        .background(.white, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
+            // A fresh passport is still a passport: the record starts at
+            // zero, it doesn't ask for setup.
+            Spacer(minLength: 24)
+            statGrid
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: started ? 178 : 196)
+        .frame(minHeight: 178)
         .background {
             ZStack {
                 Ink.gradient
@@ -298,13 +274,8 @@ struct PassportPage: View {
                         statGrid
                             .padding(.top, 26)
 
-                        if allTime.sessions == 0 {
-                            emptyBlock
-                                .padding(.top, 30)
-                        } else {
-                            detailRows
-                                .padding(.top, 30)
-                        }
+                        detailRows
+                            .padding(.top, 30)
 
                         footer
                             .padding(.top, 36)
@@ -462,18 +433,6 @@ struct PassportPage: View {
             if divider {
                 Divider().overlay(.white.opacity(0.08))
             }
-        }
-    }
-
-    private var emptyBlock: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Your \(passportBrand) Passport starts here")
-                .font(.headline)
-                .foregroundStyle(.white)
-            Text("Complete your first session to begin building your record.")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.55))
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

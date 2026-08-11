@@ -118,106 +118,6 @@ struct ListingMarker: View {
     }
 }
 
-// MARK: - Satellite thumbnail (court "photo" until real photos exist)
-
-struct SatelliteThumb: View {
-    let coordinate: CLLocationCoordinate2D
-    @State private var image: UIImage?
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Rectangle().fill(.quaternary)
-                    .overlay(ProgressView())
-            }
-        }
-        .frame(height: 140)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .task(id: "\(coordinate.latitude),\(coordinate.longitude)") {
-            let options = MKMapSnapshotter.Options()
-            options.region = MKCoordinateRegion(
-                center: coordinate,
-                latitudinalMeters: 220, longitudinalMeters: 220)
-            options.size = CGSize(width: 600, height: 280)
-            options.mapType = .satellite
-            let snap = try? await MKMapSnapshotter(options: options).start()
-            image = snap?.image
-        }
-    }
-}
-
-// MARK: - Court detail sheet
-
-struct CourtDetailSheet: View {
-    let court: Court
-    let allListings: [MapListing]
-    let onPostHere: () -> Void
-
-    private var listingsHere: [MapListing] {
-        allListings.filter { $0.courtId == court.id }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    SatelliteThumb(coordinate: court.coordinate)
-                        .listRowInsets(EdgeInsets())
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let address = court.address {
-                            Text(address).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 10) {
-                            if let n = court.courtCount { detail("\(n) courts") }
-                            if let s = court.surface { detail(s.capitalized) }
-                            if let lights = court.lights, lights { detail("Lights") }
-                            if let a = court.access { detail(a.capitalized) }
-                        }
-                    }
-                }
-
-                if !listingsHere.isEmpty {
-                    Section("Available here") {
-                        ForEach(listingsHere) { l in
-                            HStack {
-                                TypeBadge(type: l.type)
-                                VStack(alignment: .leading) {
-                                    Text(l.ownerName).font(.subheadline.weight(.medium))
-                                    Text(l.windowStart, format: .dateTime.weekday().hour().minute())
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if let p = l.priceCents { Text(p.asPrice).bold() }
-                            }
-                        }
-                    }
-                }
-
-                Section {
-                    Button { onPostHere() } label: {
-                        Label("Post availability here", systemImage: "plus.circle.fill")
-                    }
-                    Link(destination: URL(string:
-                        "https://maps.apple.com/?daddr=\(court.lat),\(court.lng)")!) {
-                        Label("Directions", systemImage: "arrow.triangle.turn.up.right.circle")
-                    }
-                }
-            }
-            .navigationTitle(court.name)
-            .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
-    private func detail(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.quaternary, in: Capsule())
-    }
-}
-
 // MARK: - Listing detail sheet (+ request composer)
 
 struct ListingDetailSheet: View {
@@ -234,6 +134,7 @@ struct ListingDetailSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var sent = false
+    @State private var showCoachProfile = false
 
     init(listing: MapListing, courts: [Court]) {
         self.listing = listing
@@ -283,6 +184,23 @@ struct ListingDetailSheet: View {
                             Text("Quote")
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(.secondary)
+                        }
+                    }
+                    // Paid providers have a public profile with verified
+                    // reviews — surface it before someone books.
+                    if listing.type != .freeHit && !isMine {
+                        Button {
+                            showCoachProfile = true
+                        } label: {
+                            HStack {
+                                Label("View profile and reviews", systemImage: "person.crop.circle")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Color(.tertiaryLabel))
+                            }
                         }
                     }
                     if let d = listing.description {
@@ -355,6 +273,9 @@ struct ListingDetailSheet: View {
             if listing.locationMode == .courtOptions {
                 optionCourtIds = (try? await Api.courtOptions(listingId: listing.id)) ?? []
             }
+        }
+        .sheet(isPresented: $showCoachProfile) {
+            CoachProfileView(coachId: listing.ownerId)
         }
     }
 
